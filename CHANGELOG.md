@@ -1,0 +1,13 @@
+# Changelog
+
+## Unreleased
+### Added
+- Cloudflare Worker with development, staging and production environments
+- Build script that packages the existing site without changing it
+- Demo sign-up service for staging and tests
+- Hebrew 404 page and security headers (Cloudflare only)
+- Unit, API and browser tests, run by GitHub Actions
+- Project documentation
+
+### Changed
+- The AI update workflow ignores `platform/` and Markdown files, so requests stay small and it cannot edit platform code

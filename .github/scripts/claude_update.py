@@ -112,11 +112,12 @@ def fail(msg):
 
 def repo_files():
     out = subprocess.run(["git", "ls-files"], capture_output=True, text=True, check=True).stdout
-    return [p for p in out.splitlines() if p and not p.startswith(".github/")]
+    # Only the public site: the platform code, its lock file and the docs would bloat every request.
+    return [p for p in out.splitlines() if p and not p.startswith((".github/", "platform/")) and not p.endswith(".md")]
 
 
 def check_path(p):
-    if not SAFE_PATH.match(p) or ".." in p.split("/") or p.startswith((".git", "/")):
+    if not SAFE_PATH.match(p) or ".." in p.split("/") or p.startswith((".git", "/", "platform/")):
         fail(f"Unsafe path from the model: {p!r}")
     if Path(p).suffix.lower() not in TEXT_EXT:
         fail(f"The model tried to change a non-text file: {p}")
