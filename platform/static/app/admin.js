@@ -9,8 +9,8 @@ const TO_STATUS = { active: { pending: 'אישור', rejected: 'אישור', sus
 const ACTION = {
   'user.edited': 'עריכת פרטים', 'user.status': 'שינוי סטטוס', 'user.role': 'שינוי תפקיד', 'user.note_added': 'הערה חדשה',
   'user.deleted': 'מחיקת חשבון עצמית', 'users.exported': 'ייצוא רשימת חברות', 'admin.bootstrapped': 'מינוי מנהלת־העל הראשונה',
-  'event.created': 'משחק חדש', 'event.edited': 'עריכת משחק', 'event.published': 'פרסום משחק', 'event.cancelled': 'ביטול משחק', 'event.draft': 'החזרת משחק לטיוטה',
-  'event.exported': 'ייצוא רשימת שחקניות', 'registration.added': 'הוספת שחקנית', 'registration.cancelled': 'הסרת שחקנית', 'registration.promoted': 'הכנסה מרשימת ההמתנה',
+  'event.created': 'משחק חדש', 'event.edited': 'עריכת משחק', 'event.published': 'פרסום משחק', 'event.cancelled': 'ביטול משחק', 'event.draft': 'החזרת משחק לטיוטה', 'event.auto_published': 'פרסום אוטומטי', 'event.deleted': 'מחיקת טיוטה',
+  'interest.exported': 'ייצוא מתעניינות בכדורגל', 'interest.removed': 'הסרת מתעניינת בכדורגל', 'event.exported': 'ייצוא רשימת שחקניות', 'registration.added': 'הוספת שחקנית', 'registration.cancelled': 'הסרת שחקנית', 'registration.promoted': 'הכנסה מרשימת ההמתנה',
   'pass.created': 'מנוי חדש', 'pass.freeze': 'הקפאת מנוי', 'pass.unfreeze': 'ביטול הקפאה', 'pass.end': 'סיום מנוי', 'pass.paid': 'עדכון תשלום', 'pass.correct': 'תיקון כניסות'
 };
 
@@ -137,12 +137,28 @@ function membersView(view) {
   refresh();
 }
 
+async function interestView(view) {
+  const r = await api('GET', '/api/admin/interest');
+  if (!r.ok) { view.replaceChildren(el('p', { class: 'msg', role: 'alert' }, r.message)); return; }
+  const msg = el('p', { class: 'msg', role: 'alert' });
+  view.replaceChildren(el('section', { class: 'card' }, el('h2', {}, `${r.total} מתעניינות בכדורגל`),
+    el('p', { class: 'muted' }, 'השאירו פרטים בכרטיס הכדורגל בדף הבית. באתר מוצג רק המספר, בלי שמות וטלפונים.'), msg,
+    r.people.length > 0 && me.permissions.includes('users.export') && el('div', { class: 'row' }, button('ייצוא לאקסל', () => { location.href = '/api/admin/interest/people.csv'; })),
+    el('ul', { class: 'roster' }, ...r.people.map(p => el('li', {}, el('div', {}, el('b', {}, p.name), el('small', {}, `${phoneText(p.phone)} · ${day(p.createdAt)}`)),
+      me.permissions.includes('events.manage') && button('הסרה', async () => {
+        if (!confirm(`למחוק את הפרטים של ${p.name} מהרשימה?`)) return;
+        const x = await api('DELETE', '/api/admin/interest/' + p.id);
+        if (x.ok) await interestView(view); else msg.textContent = x.message;
+      }, 'linkish danger'))))));
+}
+
 function describe(e) {
   const d = e.detail;
   if (e.action === 'user.status') return `${STATUS[d.from]} ← ${STATUS[d.to]}`;
   if (e.action === 'user.role') return `${ROLE[d.from]} ← ${ROLE[d.to]}`;
-  if (e.action === 'users.exported') return `${d.rows} שורות`;
+  if (e.action === 'users.exported' || e.action === 'interest.exported') return `${d.rows} שורות`;
   if (e.startsAt) return gameTime(e.startsAt);
+  if (e.action === 'event.deleted') return `${d.title}, ${gameTime(d.startsAt)}`;
   if (e.action === 'pass.correct') return `${d.delta > 0 ? '+' : ''}${d.delta}`;
   if (e.action === 'user.edited') return d.fields.map(f => ({ name: 'שם', phone: 'טלפון' })[f]).join(', ');
   return '';
@@ -152,14 +168,14 @@ async function auditView(view, page = 0) {
   if (!r.ok) { view.replaceChildren(el('p', { class: 'msg', role: 'alert' }, r.message)); return; }
   view.replaceChildren(r.entries.length ? el('ul', { class: 'log card' }, ...r.entries.map(e => el('li', {},
     el('b', {}, ACTION[e.action] ?? e.action), e.target && e.target !== e.actor ? ` · ${e.target}` : '', describe(e) && ` · ${describe(e)}`,
-    el('time', {}, `${when(e.createdAt)} · ${e.actor ?? 'חשבון שנמחק'}`)))) : el('p', { class: 'muted' }, 'עוד אין פעולות ביומן.'), pager(r, p => auditView(view, p)) || '');
+    el('time', {}, `${when(e.createdAt)} · ${e.actor ?? (e.action === 'event.auto_published' ? 'האתר' : 'חשבון שנמחק')}`)))) : el('p', { class: 'muted' }, 'עוד אין פעולות ביומן.'), pager(r, p => auditView(view, p)) || '');
 }
 
 const view = el('div', { class: 'app-main', role: 'tabpanel', id: 'panel' });
 const r = await api('GET', '/api/me');
 if (r.ok && r.user.permissions.includes('users.view')) {
   me = r.user;
-  const tabs = [me.permissions.includes('events.view') && ['משחקים', v => gamesTab(v, me)], ['חברות', membersView], me.permissions.includes('audit.view') && ['יומן פעולות', v => auditView(v)]].filter(Boolean).map(([label, fn]) =>
+  const tabs = [me.permissions.includes('events.view') && ['משחקים', v => gamesTab(v, me)], ['חברות', membersView], me.permissions.includes('users.contact') && ['כדורגל', interestView], me.permissions.includes('audit.view') && ['יומן פעולות', v => auditView(v)]].filter(Boolean).map(([label, fn]) =>
     el('button', { class: 'tab', type: 'button', role: 'tab', 'aria-controls': 'panel', on: { click: e => pick(e.currentTarget, fn) } }, label));
   const pick = (b, fn) => { tabs.forEach(t => t.setAttribute('aria-selected', String(t === b)));
     const page = el('div', { class: 'app-main' }); // a slow answer for the previous tab lands in its own, detached page

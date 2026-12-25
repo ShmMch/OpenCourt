@@ -3,22 +3,23 @@
 Read this first in a new session, then ARCHITECTURE.md and DEVELOPMENT_PLAN.md.
 
 ## Now
-- Phases 1 and 2 are merged and run on staging: https://opencourt-staging.opencourt-il.workers.dev . The owner signed in with Google and is super administrator.
-- Phase 3 is on the branch `platform/phase-3`: games, registration, waiting list, participation tracks, attendance, CSV, the `/tracks` page. The import tool is not built; it needs the Apps Script source.
+- Phases 1 to 3 are merged and run on staging: https://opencourt-staging.opencourt-il.workers.dev . The owner signed in with Google and is super administrator. The Google Sheets import tool is not built; it needs the Apps Script source.
+- The branch `platform/weekly-games` adds weekly games (each published by the nightly job a week before) and a football card that measures demand.
+- The football card is hidden on the live site, because only our own server can count. There are no football games yet.
 - The live site still uses Google Sheets. Phase 3 adds code paths to `js/app.js` that run only against our own server.
 - Planned domain: `opencourt.co.il`, bought by the owner from an Israeli registrar. Not bought yet.
 
-## Release order for Phase 3 (each step needs approval)
-1. Apply `0002_games.sql` to the staging database.
-2. Merge. This updates staging automatically, and copies `js/app.js` to the live site with no change for players.
+## Release order for this branch (each step needs approval)
+1. Apply `0003_weekly_games.sql` and `0004_interest.sql` to the staging database.
+2. Merge. Staging updates itself; the live site gets the hidden card, with no visible change.
 
 ## Tests run (25 December 2026)
 
 | Suite | Result |
 |---|---|
 | Type check | pass |
-| Unit, API and database (Vitest, local D1) | 155 of 155 |
-| Browser (Playwright, Chromium, desktop and 360 px) | 34 of 34 |
+| Unit, API and database (Vitest, local D1) | 168 of 168 |
+| Browser (Playwright, Chromium, desktop and 360 px) | 38 of 38 |
 | `wrangler deploy --dry-run`, staging and production | pass |
 
 Five rules were broken on purpose (13th player, queue jump, late return of an entry, pass window, a moderator promoting). Tests failed each time, as they should.
@@ -26,13 +27,14 @@ Five rules were broken on purpose (13th player, queue jump, late return of an en
 **Measured on staging before Phase 3:** most requests use 3 to 8 ms of CPU, the Google callback 74 ms, some signed-out account checks 17 to 20 ms. The free plan allows 10 ms. Signed-out checks no longer load the login library; measure again after the merge.
 
 **Not tested:**
-- Phase 3 on the real Cloudflare staging database
+- Creating a game and signing up on the real staging site; the nightly publishing job on Cloudflare
 - The live Apps Script service, on purpose
 - The Rubik web font, Safari and Firefox
 - The AI update workflow end to end after its file filter changed
 
 ## Waiting for the owner
 1. Approval of the two release steps above.
+2. How to measure football demand on the live site before the move: a Google Form, or wait for the new site.
 2. Before moving the real data: the Apps Script source, and the sheet's column names with **no personal data**.
 3. Before launch: Turnstile (needs a Cloudflare widget), and how long to keep names and phones of past games.
 

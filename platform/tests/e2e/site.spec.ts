@@ -93,3 +93,23 @@ test('security headers are sent with the page', async ({ request }) => {
   expect(h['x-content-type-options']).toBe('nosniff');
   expect(h['x-robots-tag']).toBe('noindex');
 });
+
+test('football card measures demand: join, reload, leave', async ({ page }, info) => {
+  await page.goto('/');
+  const card = page.locator('#football');
+  await card.getByRole('button', { name: 'אני בעניין!' }).click();
+  await card.getByLabel('שם').fill(`כדורגלנית ${info.project.name}`);
+  await card.getByRole('button', { name: 'שליחה' }).click();
+  await expect(card.getByRole('alert')).toContainText('מספר נייד');
+  await card.screenshot({ path: `test-results/football-form-${info.project.name}.png` });
+  await card.getByLabel('טלפון נייד').fill('050-0000000');
+  await card.getByRole('button', { name: 'שליחה' }).click();
+  await expect(card).toContainText('נרשמת');
+  await expect(card.locator('#fb-count')).toContainText('בעניין');
+  await page.reload();
+  await expect(card).toContainText('נרשמת');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  await card.getByRole('button', { name: 'להסרה מהרשימה' }).click();
+  await expect(card.getByRole('button', { name: 'אני בעניין!' })).toBeVisible();
+  await card.screenshot({ path: `test-results/football-${info.project.name}.png` });
+});

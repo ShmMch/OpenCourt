@@ -3,7 +3,7 @@
 export type Event = {
   id: string; title: string; place: string; map_url: string | null; starts_at: string; ends_at: string; capacity: number; min_players: number;
   fixed_quota: number; price: number; state: 'draft' | 'published' | 'cancelled'; flex_opens_at: string; opens_at: string; free_cancel_until: string;
-  closes_at: string; auto_promote: number;
+  closes_at: string; auto_promote: number; publish_at: string | null;
 };
 export type Registration = {
   seq: number; id: string; event_id: string; user_id: string | null; name: string; phone: string | null; track: 'single' | 'flex' | 'fixed';
@@ -157,4 +157,20 @@ export async function counts(db: Db, eventIds: string[]) {
     WHERE event_id IN (${eventIds.map(() => '?').join(',')}) GROUP BY event_id`).bind(...eventIds).all<{ event_id: string; c: number; w: number }>();
   for (const r of results) out.set(r.event_id, { count: r.c, waiting: r.w });
   return out;
+}
+
+/** Give the fixed track its places in games that are already published. */
+export async function reserveUpcoming(db: Db, now: string) {
+  const { results } = await db.prepare("SELECT id FROM events WHERE state = 'published' AND closes_at > ? ORDER BY starts_at LIMIT 50").bind(now).all<{ id: string }>();
+  for (const e of results) await reserveFixed(db, e.id, now);
+}
+
+const DUE = "state = 'draft' AND publish_at <= ?1 AND closes_at > ?1";
+/** Publish weekly games whose time has come. Safe to run again, or twice at once. */
+export async function publishDue(db: Db, now: string) {
+  const [, update] = await db.batch([
+    db.prepare(`INSERT INTO audit_logs (action, target_id) SELECT 'event.auto_published', id FROM events WHERE ${DUE}`).bind(now),
+    db.prepare(`UPDATE events SET state = 'published', updated_at = ?1 WHERE ${DUE}`).bind(now)
+  ]);
+  if (update!.meta.changes) await reserveUpcoming(db, now);
 }

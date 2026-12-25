@@ -76,6 +76,17 @@
     </div>
   </section>
 
+  <!-- מוצג רק כשהאתר מחובר לשרת שלנו (js/football.js) -->
+  <section class="fb" id="football" aria-labelledby="fb-title" hidden>
+    <img src="img/football.webp" width="200" height="200" alt="" loading="lazy">
+    <div class="fb-text">
+      <h2 id="fb-title">רוצות גם כדורגל?</h2>
+      <p>עוד אין אצלנו משחקי כדורגל. אנחנו בודקות כמה נשים ונערות רוצות לשחק, כדי להתארגן. יש ביקוש? נצא לדרך!</p>
+      <p class="fb-count" id="fb-count" role="status"></p>
+      <div id="fb-box"></div>
+    </div>
+  </section>
+
   <div class="tabs" role="tablist" aria-label="תוכן">
     <button class="tab" role="tab" id="tab-how" aria-controls="how" data-tab="how">איך זה עובד</button>
     <button class="tab" role="tab" id="tab-rules" aria-controls="rules" data-tab="rules">כללי הקהילה</button>
@@ -260,6 +271,7 @@
 
 <script src="js/content.js"></script>
 <script src="js/app.js"></script>
+<script src="js/football.js"></script>
 
 </body>
 </html>

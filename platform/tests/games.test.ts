@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { reserveFixed } from '../src/registrations';
+import { publishDue, reserveFixed } from '../src/registrations';
 import { addUser, caller, makeEnv } from './helpers';
 
 let t: Awaited<ReturnType<typeof makeEnv>>, call: ReturnType<typeof caller>;
@@ -28,6 +28,7 @@ describe('who may do what', () => {
     ['POST', '/api/admin/registrations/:r/mark', { paid: true }, ['admin', 'super']],
     ['GET', '/api/admin/events/:e/people.csv', undefined, ['admin', 'super']],
     ['POST', '/api/admin/events', body(), ['admin', 'super']],
+    ['DELETE', '/api/admin/events/:d', undefined, ['admin', 'super']],
     ['PATCH', '/api/admin/events/:e', body(21), ['admin', 'super']],
     ['POST', '/api/admin/events/:e/people', { name: 'נוספה', phone: '' }, ['admin', 'super']],
     ['POST', '/api/admin/registrations/:w/promote', undefined, ['admin', 'super']],
@@ -35,6 +36,9 @@ describe('who may do what', () => {
     ['POST', '/api/admin/events/:e/state', { state: 'cancelled' }, ['admin', 'super']],
     ['GET', '/api/admin/users/:u/passes', undefined, ['admin', 'super']],
     ['POST', '/api/admin/users/:u/passes', { kind: 'flex', paid: true }, ['admin', 'super']],
+    ['GET', '/api/admin/interest', undefined, ['admin', 'super']],
+    ['GET', '/api/admin/interest/people.csv', undefined, ['admin', 'super']],
+    ['DELETE', '/api/admin/interest/:i', undefined, ['admin', 'super']],
     ['POST', '/api/admin/passes/:p', { action: 'freeze' }, ['admin', 'super']]
   ];
   it.each(['member', 'moderator', 'admin', 'super', 'pending admin', 'nobody'])('%s', async role => {
@@ -46,7 +50,10 @@ describe('who may do what', () => {
       const ppl = (await json(call(boss.cookie, 'GET', '/api/admin/events/' + e))).people;
       if (url.includes(':w')) await call(boss.cookie, 'POST', `/api/admin/registrations/${ppl[1].id}/cancel`, { returnEntry: false });
       const p = (await json(call(boss.cookie, 'POST', `/api/admin/users/${other.id}/passes`, { kind: 'flex', paid: false }))).id;
-      const path = url.replace(':e', e).replace(':r', ppl[0].id).replace(':w', ppl[2].id).replace(':u', other.id).replace(':p', p);
+      const d = url.includes(':d') ? (await json(call(boss.cookie, 'POST', '/api/admin/events', body()))).id : '';
+      const i = `i-${actor?.id ?? 'x'}`;
+      await t.db.prepare("INSERT OR IGNORE INTO interests (id, topic, name, phone, token_hash, created_at) VALUES (?1, 'football', ?1, '0500000000', ?1, '')").bind(i).run();
+      const path = url.replace(':i', i).replace(':d', d).replace(':e', e).replace(':r', ppl[0].id).replace(':w', ppl[2].id).replace(':u', other.id).replace(':p', p);
       const r = await call(actor?.cookie ?? null, method, path, method === 'PATCH' ? { ...b as object, capacity: 2, minPlayers: 2, fixedQuota: 0 } : b);
       expect(r.status, `${method} ${url} ${JSON.stringify(b)}`).toBe(role === 'nobody' ? 401 : allowed.includes(role) ? 200 : 403);
     }
@@ -179,4 +186,53 @@ it('sign-ups, checking the games and administration are limited separately', asy
   expect(r.status).toBe(429);
   expect((await r.json() as any).message).toContain('יותר מדי בקשות');
   expect(keys).toEqual(['games:unknown', 'games:unknown', 'signup:unknown']);
+});
+
+describe('weekly games', () => {
+  const wall = (iso: string) => local(new Date(iso)).slice(11);
+  const weekly = async (admin: string, h: number, weeks: number, over = {}) => (await json(call(admin, 'POST', '/api/admin/events', body(h, { weeks, ...over })))).ids as string[];
+  const states = async () => (await t.db.prepare('SELECT state FROM events ORDER BY starts_at').all<any>()).results.map(r => r.state);
+
+  it('creates one game a week at the same hour in Israel, summer and winter', async () => {
+    const a = await addUser(t.db, 'admin');
+    await weekly(a.cookie, 0, 26, { startsAt: '2027-01-10T20:00' });
+    const { results } = await t.db.prepare('SELECT starts_at, publish_at FROM events ORDER BY starts_at').all<any>();
+    expect(results).toHaveLength(26);
+    expect(new Set(results.map(r => wall(r.starts_at)))).toEqual(new Set(['20:00']));
+    expect(new Set(results.map(r => r.starts_at.slice(11, 13)))).toEqual(new Set(['18', '17'])); // the clock changed on the way
+    expect(local(new Date(results[25].starts_at)).slice(0, 10)).toBe('2027-07-04');
+  });
+  it('publishes each game a week before, reserves fixed places once and takes one entry a week', async () => {
+    const a = await addUser(t.db, 'admin'), m = await addUser(t.db, 'member');
+    await call(a.cookie, 'POST', `/api/admin/users/${m.id}/passes`, { kind: 'fixed', paid: true });
+    await weekly(a.cookie, 100, 4);
+    const balance = async () => (await json(call(a.cookie, 'GET', `/api/admin/users/${m.id}/passes`))).passes[0].balance;
+    expect(await states()).toEqual(['published', 'draft', 'draft', 'draft']);
+    expect(await balance()).toBe(15);
+    const later = hours(7 * 24 + 1).toISOString();
+    await Promise.all([publishDue(t.db, later), publishDue(t.db, later)]);
+    expect(await states()).toEqual(['published', 'published', 'draft', 'draft']);
+    expect(await balance()).toBe(14);
+    expect((await t.db.prepare("SELECT count(*) AS n FROM audit_logs WHERE action = 'event.auto_published'").first<any>()).n).toBe(2);
+    expect((await json(exec({ action: 'status', tokens: [] }))).games).toHaveLength(2);
+  });
+  it('one draft can be moved or deleted alone; ordinary drafts and hidden games are never published by themselves', async () => {
+    const a = await addUser(t.db, 'admin'), ids = await weekly(a.cookie, 100, 3);
+    const plain = (await json(call(a.cookie, 'POST', '/api/admin/events', body(100)))).id;
+    expect((await call(a.cookie, 'DELETE', '/api/admin/events/' + ids[0])).status).toBe(409); // published
+    expect((await call(a.cookie, 'DELETE', '/api/admin/events/' + ids[1])).status).toBe(200);
+    expect((await call(a.cookie, 'PATCH', '/api/admin/events/' + ids[2], body(1000))).status).toBe(200);
+    expect((await call(a.cookie, 'POST', `/api/admin/events/${ids[0]}/state`, { state: 'draft' })).status).toBe(200);
+    await publishDue(t.db, hours(1000 - 169).toISOString());
+    const state = async (id: string) => (await t.db.prepare('SELECT state FROM events WHERE id = ?').bind(id).first<any>()).state;
+    expect([await state(ids[0]!), await state(ids[2]!), await state(plain)]).toEqual(['draft', 'draft', 'draft']);
+    await publishDue(t.db, new Date().toISOString());
+    expect(await state(plain)).toBe('draft');
+    await publishDue(t.db, hours(1000 - 167).toISOString());
+    expect(await state(ids[2]!)).toBe('published');
+  });
+  it.each([0, 27, 1.5, 'x'])('refuses %s weeks', async weeks => {
+    const a = await addUser(t.db, 'admin');
+    expect((await call(a.cookie, 'POST', '/api/admin/events', body(100, { weeks }))).status).toBe(400);
+  });
 });

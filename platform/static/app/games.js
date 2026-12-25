@@ -30,7 +30,7 @@ export function gamesTab(view, me) {
       el('div', { class: 'row' }, manage && button('משחק חדש', () => form(DEFAULTS), 'btn btn-solid'), button(past ? 'למשחקים הקרובים' : 'למשחקים שהיו', () => list(!past))),
       r.events.length ? el('ul', { class: 'people' }, ...r.events.map(e => el('li', {}, el('button', { type: 'button', on: { click: () => open(e.id) } },
         el('b', {}, e.title), el('span', { class: 'pill ' + e.phase }, PHASE[e.phase]),
-        el('small', {}, [gameTime(e.startsAt), e.place, `${e.count} מתוך ${e.capacity}`, e.waiting && `${e.waiting} בהמתנה`].filter(Boolean).join(' · '))))))
+        el('small', {}, [gameTime(e.startsAt), e.place, e.publishAt && `יפורסם לבד ב${gameTime(e.publishAt)}`, `${e.count} מתוך ${e.capacity}`, e.waiting && `${e.waiting} בהמתנה`].filter(Boolean).join(' · '))))))
         : el('p', { class: 'muted' }, past ? 'עוד לא היו משחקים.' : 'אין משחקים קרובים.'));
   }
 
@@ -40,8 +40,13 @@ export function gamesTab(view, me) {
     const num = (key, label, min, max) => input(key, label, { type: 'number', min, max, step: 'any', inputMode: 'decimal' });
     const auto = el('input', { type: 'checkbox', id: 'auto', checked: v.autoPromote });
     const save = el('button', { class: 'btn btn-solid', type: 'submit' }, id ? 'שמירה' : 'שמירה כטיוטה');
+    const weekly = el('input', { type: 'checkbox', id: 'weekly' }), weeks = el('input', { type: 'number', min: 2, max: 26, step: 1, value: 8 });
+    const series = el('div', { hidden: true }, field('לכמה שבועות (2 עד 26)', weeks),
+      el('p', { class: 'muted' }, 'כל משחק יתפרסם לבד שבוע לפני המועד שלו. משחק שנשאר לו פחות משבוע יתפרסם מיד. אפשר לשנות או למחוק כל משחק בנפרד, למשל בחג.'));
+    weekly.addEventListener('change', () => { series.hidden = !weekly.checked; save.textContent = weekly.checked ? 'יצירת המשחקים' : 'שמירה כטיוטה'; });
     const f = el('form', { class: 'card narrow', noValidate: true }, el('h2', {}, id ? 'עריכת משחק' : 'משחק חדש'),
       input('title', 'שם המשחק', { maxLength: 80 }), input('startsAt', 'תאריך ושעה', { type: 'datetime-local' }), input('place', 'מקום', { maxLength: 120 }),
+      !id && el('label', { class: 'check', for: 'weekly' }, weekly, 'חוזר כל שבוע, באותו יום ובאותה שעה'), !id && series,
       input('mapUrl', 'קישור למפה (לא חובה)', { type: 'url', dir: 'ltr', maxLength: 500, placeholder: 'https://' }),
       el('div', { class: 'pair' }, num('capacity', 'מספר מקומות', 2, 60), num('minPlayers', 'מינימום שחקניות', 1, 60), num('price', 'מחיר בש"ח', 0, 1000), num('minutes', 'משך בדקות', 15, 600)),
       el('details', {}, el('summary', {}, 'זמני הרישום והביטול'), el('div', { class: 'pair' },
@@ -52,10 +57,11 @@ export function gamesTab(view, me) {
     f.addEventListener('submit', e => {
       e.preventDefault();
       busy(save, async () => {
-        const body = { autoPromote: auto.checked };
+        const body = { autoPromote: auto.checked, ...(weekly.checked ? { weeks: Number(weeks.value) } : {}) };
+        if (weekly.checked && !(body.weeks >= 2)) { msg.textContent = 'כדי שהמשחק יחזור, צריך לבחור לפחות שבועיים.'; return; }
         for (const [k, i] of Object.entries(inputs)) body[k] = i.type === 'number' ? (i.value === '' ? null : Number(i.value)) : i.value.trim();
         const r = await api(id ? 'PATCH' : 'POST', '/api/admin/events' + (id ? '/' + id : ''), body);
-        if (r.ok) await open(id ?? r.id); else msg.textContent = r.message;
+        if (r.ok) await (weekly.checked ? list() : open(id ?? r.id)); else msg.textContent = r.message;
       });
     });
     view.replaceChildren(f);
@@ -99,12 +105,18 @@ export function gamesTab(view, me) {
       el('p', {}, [gameTime(e.startsAt), e.place, `${e.price} ש"ח`].filter(Boolean).join(' · ')),
       el('p', {}, `${e.count} מתוך ${e.capacity} רשומות` + (e.waiting ? `, ${e.waiting} בהמתנה` : '') + (e.count < e.minPlayers && live ? `. חסרות עוד ${e.minPlayers - e.count} למינימום.` : '')),
       el('p', { class: 'muted' }, `כרטיסיות מ${gameTime(e.flexOpensAt)} · כולן מ${gameTime(e.opensAt)} · סגירה ב${gameTime(e.closesAt)}`),
+      e.publishAt && el('p', {}, `יפורסם לבד ב${gameTime(e.publishAt)}, או בלילה שאחרי.`),
       msg,
       manage && el('div', { class: 'row' },
         e.phase === 'draft' && button('פרסום המשחק', () => state('published'), 'btn btn-solid'),
         !['cancelled', 'completed'].includes(e.phase) && button('עריכה', () => form(toForm(e), id)),
         button('שכפול לשבוע הבא', () => { const v = toForm(e); form({ ...v, startsAt: weekLater(v.startsAt) }); }),
         r.people.length > 0 && me.permissions.includes('users.export') && button('ייצוא לאקסל', () => { location.href = url + '/people.csv'; }),
+        e.phase === 'draft' && button('מחיקת הטיוטה', async () => {
+          if (!confirm('למחוק את המשחק הזה? משחקים אחרים לא יושפעו.')) return;
+          const x = await api('DELETE', url);
+          if (x.ok) await list(); else msg.textContent = x.message;
+        }, 'linkish danger'),
         live && !r.people.some(p => p.status !== 'cancelled') && button('החזרה לטיוטה', () => state('draft')),
         live && button('ביטול המשחק', () => { if (confirm('לבטל את המשחק? כל הכניסות יוחזרו לבעלות המנויים. אי אפשר להחזיר משחק שבוטל.')) return state('cancelled'); }, 'linkish danger')));
     for (const part of [section(over ? 'שחקניות ונוכחות' : 'רשומות', people('confirmed')), section('רשימת המתנה', people('waiting'))]) if (part) card.append(...part);
