@@ -25,8 +25,8 @@ Merging to `main` also updates GitHub Pages, as it always has.
 | Preview command | `npx wrangler preview --env staging` |
 
 4. Under **Settings > Build > Branch control**, enable preview builds.
-5. The branch containing `platform/` must be merged to `main` for the first staging deployment to succeed.
-6. Check `https://opencourt-staging.<your-subdomain>.workers.dev/api/health`. It should show `"env":"staging"`. The home page should show three games titled "משחק לדוגמה".
+5. Database changes are **not** part of the build: its default token has no D1 permission. Claude applies each new file from `platform/migrations/` after approval, before the code that needs it is merged. With a token that has **D1: Edit**, `npm run migrate:staging` does the same.
+6. Check `https://opencourt-staging.opencourt-il.workers.dev/api/health`. It should show `"env":"staging"`. The home page should show three games titled "משחק לדוגמה".
 
 Preview addresses are public, although search engines are told not to index them. They contain demo data only.
 
@@ -44,14 +44,10 @@ GitHub Pages stays online. Do not send players to the new address while a game's
 
 Until this is done the site works normally and `/account` says accounts are not open yet.
 
-1. **Database.** Cloudflare > **Storage & databases** > **D1** > **Create**, name `opencourt-staging`. Copy its **Database ID**. The ID is not a secret; give it to Claude or add this to `env.staging` in `platform/wrangler.jsonc`:
-
-   ```jsonc
-   "d1_databases": [{ "binding": "DB", "database_name": "opencourt-staging", "database_id": "<ID>", "migrations_dir": "migrations" }]
-   ```
+1. **Database.** Done on 25 December 2026: `opencourt-staging` exists, holds the empty tables of migration `0001`, and is configured in `platform/wrangler.jsonc`.
 2. **Google login.** At <https://console.cloud.google.com> create a project, fill in the consent screen (audience **External**) and publish it. Then create an OAuth client of type **Web application** with this redirect address:
 
-   `https://opencourt-staging.<your-subdomain>.workers.dev/api/auth/callback/google`
+   `https://opencourt-staging.opencourt-il.workers.dev/api/auth/callback/google`
 3. **Secrets.** In the `opencourt-staging` Worker > **Settings > Variables and Secrets**, add four entries of type **Secret**:
 
 | Name | Value |
@@ -61,8 +57,7 @@ Until this is done the site works normally and `/account` says accounts are not 
 | `GOOGLE_CLIENT_SECRET` | From step 2 |
 | `BOOTSTRAP_ADMIN_EMAIL` | The Google address of the first super administrator |
 
-4. **Deploy command.** Change it to `npm run migrate:staging && npx wrangler deploy --env staging`. If the build reports a missing permission, give its API token **D1: Edit**.
-5. Check that `/api/health` shows `"accounts":true`.
+4. Check that `/api/health` shows `"accounts":true`.
 
 ### First administrator
 Sign in at `/account` with the `BOOTSTRAP_ADMIN_EMAIL` address and complete the form. The account becomes super administrator. This works once: as soon as a super administrator exists the setting is ignored. Appoint a second one from `/admin`, so that one lost Google account cannot lock everyone out.

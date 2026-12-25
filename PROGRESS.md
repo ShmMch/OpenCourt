@@ -3,10 +3,9 @@
 Read this first in a new session, then ARCHITECTURE.md and DEVELOPMENT_PLAN.md.
 
 ## Now
-- **Phase 1:** pull request 1, branch `platform/phase-1`. Not merged.
-- **Phase 2:** branch `platform/phase-2`, built on top of phase 1. Accounts stay off until the database and secrets exist.
-- **Blog post on injuries:** pull request 2, branch `content/blog-injuries`. Merging publishes it.
-- Nothing is deployed to Cloudflare. The live site is unchanged.
+- Phases 1 and 2 and the injuries post are merged. The live GitHub Pages site changed only by the new post.
+- **Cloudflare:** free address `opencourt-il.workers.dev` and the database `opencourt-staging` (migration `0001` applied, no rows) exist. The staging Worker is not connected yet.
+- Planned domain: `opencourt.co.il`, bought by the owner from an Israeli registrar. Not bought yet.
 
 ## Tests run (25 December 2026)
 
@@ -18,15 +17,15 @@ Read this first in a new session, then ARCHITECTURE.md and DEVELOPMENT_PLAN.md.
 | `wrangler deploy --dry-run`, staging and production | pass |
 
 **Not tested:**
-- A real Cloudflare deployment, including CPU time and rate limits there
+- A real deployment of the Worker, including CPU time and rate limits there
 - A real Google login (tests use a fake Google answer)
 - The live Apps Script service, on purpose
 - The Rubik web font, Safari and Firefox
 - The AI update workflow end to end after its file filter changed
 
 ## Waiting for the owner
-1. Merge pull request 1, then the Phase 2 pull request.
-2. Connect staging: DEPLOYMENT.md, section 1. Then turn on accounts: section 3.
+1. Connect the repository in Cloudflare: DEPLOYMENT.md, section 1.
+2. Then turn on accounts: section 3, steps 2 and 3.
 3. Before Phase 3 migration: the Apps Script source, and the sheet's column names with **no personal data**.
 
 ## Next

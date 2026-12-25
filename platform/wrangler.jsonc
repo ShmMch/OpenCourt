@@ -32,7 +32,8 @@
         "run_worker_first": ["/api/*"]
       },
       "vars": { "APP_ENV": "staging" },
-      // Accounts stay off until a d1_databases entry is added here and the secrets exist (DEPLOYMENT.md, "Turn on accounts").
+      // Synthetic data only. Accounts stay off until the secrets exist (DEPLOYMENT.md, "Turn on accounts").
+      "d1_databases": [{ "binding": "DB", "database_name": "opencourt-staging", "database_id": "ec907d66-19b9-4205-ad16-885ee16b2c72", "migrations_dir": "migrations" }],
       "ratelimits": [
         { "name": "AUTH_LIMITER", "namespace_id": "41011", "simple": { "limit": 20, "period": 60 } },
         { "name": "API_LIMITER", "namespace_id": "41012", "simple": { "limit": 120, "period": 60 } }
