@@ -27,8 +27,7 @@ Read this first in a new session, then ARCHITECTURE.md and DEVELOPMENT_PLAN.md.
 ## Waiting for the owner
 1. Merge pull request 1, then the Phase 2 pull request.
 2. Connect staging: DEPLOYMENT.md, section 1. Then turn on accounts: section 3.
-3. The decisions about participation tracks at the end of DEVELOPMENT_PLAN.md.
-4. Before Phase 3 migration: the Apps Script source, and the sheet's column names with **no personal data**.
+3. Before Phase 3 migration: the Apps Script source, and the sheet's column names with **no personal data**.
 
 ## Next
 Phase 3: events, registration, waiting list, then participation tracks.

@@ -44,14 +44,13 @@ Security review, accessibility check, backup and restore rehearsal, cut-over pla
 
 **Accepted when:** a restore has actually been performed on staging and the owner approves the cut-over.
 
-## Decisions needed from the owner before the tracks in Phase 3
+## Decisions made for the tracks (25 December 2026)
 
-Decided: 15 ILS per game in every track, so 240 ILS for 16 games and 120 ILS for 8 entries.
-
-1. Exact validity periods.
-2. How many of the 12 places can be reserved for the fixed track.
-3. How players under 18, who cannot open an account for now, buy a pass.
-4. Whether a pass holder who moves up from the waiting list within 24 hours can still decline free of charge.
+- 15 ILS per game in every track: 240 ILS for 16 games, 120 ILS for 8 entries.
+- Valid for 6 months (16) and 3 months (8) from purchase.
+- At most 8 of the 12 places in a game are reserved for the fixed track.
+- Players under 18 use single entry only for now.
+- A pass holder promoted from the waiting list less than 24 hours before the game can cancel until 30 minutes before without losing an entry.
 
 ## Decisions made for Phase 2 (25 December 2026)
 
