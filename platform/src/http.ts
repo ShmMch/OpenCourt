@@ -1,0 +1,63 @@
+import type { Context, MiddlewareHandler } from 'hono';
+import { z } from 'zod';
+import { getAuth } from './auth';
+import { accountsReady, type AccountsEnv, type Env } from './env';
+import { can, type Permission } from './permissions';
+import { getUser, type User } from './users';
+
+export type App = { Bindings: Env; Variables: { user: User } };
+
+export const fail = (c: Context, status: 400 | 401 | 403 | 404 | 409 | 413 | 429 | 500 | 503, code: string, message: string) =>
+  c.json({ ok: false, code, message }, status);
+
+/** Changes are accepted only from our own pages. */
+export const sameOrigin: MiddlewareHandler<App> = async (c, next) => {
+  if (!['GET', 'HEAD'].includes(c.req.method) && c.req.header('origin') !== new URL(c.req.url).origin)
+    return fail(c, 403, 'bad_origin', 'הבקשה נחסמה.');
+  await next();
+};
+
+export const needAccounts: MiddlewareHandler<App> = async (c, next) => {
+  if (!accountsReady(c.env)) return fail(c, 503, 'accounts_off', 'החשבונות עוד לא פעילים.');
+  await next();
+};
+
+export const limit = (name: 'AUTH_LIMITER' | 'API_LIMITER'): MiddlewareHandler<App> => async (c, next) => {
+  const limiter = c.env[name];
+  if (limiter && !(await limiter.limit({ key: c.req.header('cf-connecting-ip') ?? 'unknown' })).success)
+    return fail(c, 429, 'rate_limited', 'יותר מדי בקשות. נסי שוב בעוד דקה.');
+  await next();
+};
+
+/** Loads the signed-in user fresh from the database, so role and status changes apply immediately. */
+export const requireUser: MiddlewareHandler<App> = async (c, next) => {
+  const env = c.env as AccountsEnv;
+  const { headers, response } = await getAuth(env, new URL(c.req.url).origin).api.getSession({ headers: c.req.raw.headers, returnHeaders: true });
+  const user = response && (await getUser(env.DB, response.user.id));
+  if (!user || user.status === 'suspended') return fail(c, 401, 'signed_out', 'צריך להתחבר.');
+  c.set('user', user);
+  if (!user.last_active_at || Date.now() - Date.parse(user.last_active_at) > 3600e3)
+    await env.DB.prepare('UPDATE users SET last_active_at = ? WHERE id = ?').bind(new Date().toISOString(), user.id).run();
+  await next();
+  for (const cookie of headers.getSetCookie()) c.header('Set-Cookie', cookie, { append: true });
+};
+
+export const allow = (p: Permission): MiddlewareHandler<App> => async (c, next) => {
+  if (!can(c.get('user'), p)) return fail(c, 403, 'forbidden', 'אין לך הרשאה לפעולה הזו.');
+  await next();
+};
+
+export async function readBody<T extends z.ZodType>(c: Context, schema: T): Promise<z.infer<T> | null> {
+  const r = schema.safeParse(await c.req.json().catch(() => null));
+  return r.success ? r.data : null;
+}
+
+export const nameField = z.string().trim().min(2).max(60);
+/** Israeli mobile number, stored as 05XXXXXXXX. An empty value means no phone. */
+export const phoneField = z.string().max(25).transform((v, ctx) => {
+  let d = v.replace(/[^\d+]/g, '');
+  if (!d) return null;
+  d = d.replace(/^\+?972/, '0');
+  if (!/^05\d{8}$/.test(d)) { ctx.addIssue({ code: 'custom', message: 'phone' }); return z.NEVER; }
+  return d;
+});

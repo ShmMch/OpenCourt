@@ -13,6 +13,7 @@
     "dev": "npm run build:development && wrangler dev",
     "deploy:staging": "npm run build:staging && wrangler deploy --env staging",
     "deploy:production": "npm run build:production && wrangler deploy --env production",
+    "migrate:staging": "wrangler d1 migrations apply DB --env staging --remote",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "npm run build:development && npm run build:production && playwright test",
@@ -20,7 +21,9 @@
     "check": "npm run typecheck && npm test && npm run check:config && npm run test:e2e"
   },
   "dependencies": {
-    "hono": "5.0.5"
+    "better-auth": "1.7.32",
+    "hono": "5.0.5",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261223.1",

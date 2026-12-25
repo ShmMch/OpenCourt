@@ -2,7 +2,7 @@
 
 Community site for open women's and girls' basketball games in Elad, being extended into a member and event platform on Cloudflare.
 
-**Status:** Phase 1 (hosting foundation) is written and tested, not deployed. The live site is still <https://shmmch.github.io/OpenCourt/>, served by GitHub Pages from the repository root. See [PROGRESS.md](PROGRESS.md).
+**Status:** Phases 1 (hosting) and 2 (accounts) are written and tested, not deployed. The live site is still <https://shmmch.github.io/OpenCourt/>, served by GitHub Pages from the repository root. See [PROGRESS.md](PROGRESS.md).
 
 | Path | What it is |
 |---|---|

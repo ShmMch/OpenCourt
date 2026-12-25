@@ -13,7 +13,14 @@ Each milestone ends with passing tests, a commit and an updated PROGRESS.md. Mer
 **Accepted when:** the staging address shows the full site with demo games, and GitHub Pages is unchanged.
 
 ## Phase 2: Accounts
-D1 with migrations, better-auth, profile, roles, approval and suspension, audit log, first administrator, Turnstile, rate limits.
+- [x] D1 migrations, Google login, profile, age confirmation, account deletion
+- [x] Roles, approval, suspension, notes, CSV export, audit log
+- [x] First administrator, rate limits, daily clean-up
+- [x] Account and administration pages in Hebrew
+- [ ] Database, Google login and secrets configured on staging (owner)
+- [ ] A real Google login tested on staging
+
+Turnstile moves to Phase 3: with Google login there is no form here for bots to fill, while game sign-up needs it.
 
 **Accepted when:** tests show that every role is refused on every route above its level, nobody can change their own role, a suspended member's sessions stop working, and the last super administrator cannot be removed.
 
@@ -37,13 +44,13 @@ Security review, accessibility check, backup and restore rehearsal, cut-over pla
 
 **Accepted when:** a restore has actually been performed on staging and the owner approves the cut-over.
 
-## Decisions needed from the owner before the tracks in Phase 3
+## Decisions made for the tracks (25 December 2026)
 
-1. Prices of the 16-game and 8-game tracks.
-2. Exact validity periods.
-3. How many of the 12 places can be reserved for the fixed track.
-4. How players under 18, who cannot open an account for now, buy a pass.
-5. Whether a pass holder who moves up from the waiting list within 24 hours can still decline free of charge.
+- 15 ILS per game in every track: 240 ILS for 16 games, 120 ILS for 8 entries.
+- Valid for 6 months (16) and 3 months (8) from purchase.
+- At most 8 of the 12 places in a game are reserved for the fixed track.
+- Players under 18 use single entry only for now.
+- A pass holder promoted from the waiting list less than 24 hours before the game can cancel until 30 minutes before without losing an entry.
 
 ## Decisions made for Phase 2 (25 December 2026)
 
