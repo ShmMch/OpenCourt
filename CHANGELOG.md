@@ -10,5 +10,6 @@
 - Project documentation
 
 ### Changed
+- Requirements: three participation tracks (fixed 16, flexible 8, single entry) planned for Phase 3
 - Requirements: messaging means one-way management messages; chat between members was removed from the plan
 - The AI update workflow ignores `platform/` and Markdown files, so requests stay small and it cannot edit platform code

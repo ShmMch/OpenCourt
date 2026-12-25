@@ -67,7 +67,9 @@ All times are UTC in the database and shown in `Asia/Jerusalem`. All tables have
 | `users` | email (unique), name, optional phone, `status` pending / active / suspended, `role`, notification preferences, `last_active_at` |
 | `sessions`, `accounts`, `verifications` | Owned by better-auth |
 | `user_notes` | Administrative notes, kept apart so member queries cannot return them |
-| `events` | title, place, start, end, capacity, minimum, price, open / close / cancel deadlines, waiting-list mode, `state` draft / published / cancelled |
+| `events` | title, place, start, end, capacity, minimum, price, flexible-pass and general opening times, close and cancel deadlines, waiting-list mode, `state` draft / published / cancelled |
+| `passes` | member, track (fixed 16 / flexible 8), entries bought, validity dates, `status` active / frozen / ended, payment record |
+| `pass_entries` | History of entries used, returned or corrected. The balance is the sum, so it can always be explained. One use per registration |
 | `registrations` | event, user, `status` confirmed / waiting / cancelled, queue sequence, attendance |
 | `announcements`, `notifications` | Management messages: one `announcements` row, one `notifications` row per recipient with its read time. `notifications` has a unique `dedupe_key`, so a retried job cannot notify twice |
 | `attachments` | Phase 5, only if content editing needs files |
@@ -79,6 +81,10 @@ Differences from the brief, for simplicity:
 - **Roles are one ordered column**, not three tables: every user has exactly one role, and the permission map lives in tested code.
 - **The waiting list is a status in `registrations`**, not a second table. Promotion is then one update, and nobody can be in both lists.
 - **"Registration open", "full", "closed" and "completed" are calculated** from times and counts, so they cannot go stale.
+
+### Participation tracks
+
+Fixed-commitment places are created when a game is published. Flexible-pass holders can register from 48 hours before, everyone from 24 hours before; the server decides, not the page. Pass holders cancel free of charge until 24 hours before; later the place is still released, but the entry is used. Payment stays outside the site and is recorded by an administrator.
 
 ### Capacity under simultaneous sign-ups
 
