@@ -18,7 +18,7 @@ describe('production build', () => {
       expect(await readFile(path.join(out.production, f)), f).toEqual(await readFile(path.join(root, f)));
   });
   it('publishes nothing but the site', async () => {
-    expect((await readdir(out.production)).sort()).toEqual(['404.html', '_headers', 'css', 'img', 'index.html', 'js']);
+    expect((await readdir(out.production)).sort()).toEqual(['404.html', '_headers', 'account.html', 'admin.html', 'app', 'css', 'img', 'index.html', 'js']);
   });
   it('allows the live sign-up service and search engines', async () => {
     const h = await read('production', '_headers');

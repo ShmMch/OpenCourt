@@ -3,6 +3,16 @@
 ## Reporting a problem
 Use **Security > Report a vulnerability** on GitHub if it is enabled (**Settings > Security**; the owner must switch it on). Otherwise contact the organisers privately. Do not open a public issue.
 
+## Accounts (Phase 2)
+- **Login** with Google only. No passwords. Session cookies are `HttpOnly`, `Secure` and `SameSite=Lax`, and last 30 days.
+- **Every request** reads role and status from the database, so suspension and role changes apply at once. Suspension also deletes all sessions.
+- **Changes** are accepted only when the browser reports our own site as the origin.
+- **Little is stored:** name, email, optional phone. Google tokens, profile photo, IP address and browser name are not. Members can delete their own account.
+- **Moderators** do not receive emails or phones, and cannot find them through search.
+- **Rate limits** per address: 20 login requests and 120 other requests a minute. Cloudflare counts them per location, so they are approximate.
+- **CSV export** neutralises spreadsheet formulas and is recorded in the audit log.
+- **Tests** try every administrative route with every role, and were checked by breaking the rules on purpose.
+
 ## In place (Phase 1)
 - **Strict browser policy.** Only the site's own scripts run; inline scripts must match a hash computed at build time. Framing is blocked.
 - **Staging is isolated from live data** three ways: the build removes the live URL and fails if any remains, the browser policy blocks Google, and the demo API answers only in listed environments.
@@ -11,10 +21,7 @@ Use **Security > Report a vulnerability** on GitHub if it is enabled (**Settings
 - CI has read-only access to the repository. No secrets exist in the platform code.
 
 ## Design for later phases
-- Passwordless login through better-auth; `HttpOnly`, `Secure`, `SameSite=Lax` cookies; origin check on every change.
-- One server-side permission check for all routes, denying by default.
-- Suspension deletes sessions immediately. Role changes are audited; nobody can change their own role.
-- Turnstile and rate limits on login and sign-up. Zod on all input, parameterised queries only.
+- Turnstile on game sign-up.
 - Uploads: private storage, type and size limits, served through an authorised route as downloads.
 
 ## Known limitations
@@ -22,4 +29,6 @@ Use **Security > Report a vulnerability** on GitHub if it is enabled (**Settings
 2. The AI update workflow commits to `main` with no review. Consider having it open a pull request.
 3. That workflow accepts an API key typed into a form. It masks the key in logs, but a repository secret is safer.
 4. Styles allow `unsafe-inline`, because the existing page uses style attributes.
-5. The site takes minors' names and phone numbers and a health declaration. Retention periods and consent wording need the owner's decision and legal advice before accounts launch.
+5. Age is self-declared. The site trusts the "18 or older" box and stores when it was ticked.
+6. Audit records are kept without a time limit. A retention period needs a decision.
+7. The site takes minors' names and phone numbers and a health declaration. Retention periods and consent wording need the owner's decision and legal advice before accounts launch.

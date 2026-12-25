@@ -2,6 +2,8 @@
 
 ## Unreleased
 ### Added
+- Member accounts with Google login, approval, roles, suspension and self-deletion (off until configured)
+- Administration area: members, notes, CSV export, audit log
 - Cloudflare Worker with development, staging and production environments
 - Build script that packages the existing site without changing it
 - Demo sign-up service for staging and tests

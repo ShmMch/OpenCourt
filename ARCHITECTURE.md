@@ -54,19 +54,19 @@ Browser ── static files ──────────────► Worker
 | 3 | Security headers come from a generated `_headers` file | Static requests never run the Worker, so they stay free |
 | 4 | Staging and previews use a fake sign-up service | A test must never reach the real sheet. Enforced by the build, the browser policy and the server |
 | 5 | Three Wrangler environments with separate resources | A bare `wrangler deploy` cannot reach staging or production |
-| 6 | `better-auth` for accounts, **passwordless** (proposed) | Maintained library, own database, no subscription, and no password hashing within the free plan's CPU limit |
-| 7 | Hono, plus Drizzle and Zod from Phase 2 | Small, typed, run natively on Workers. Not installed before they are needed |
+| 6 | `better-auth` with Google login only | Maintained library, own database, no subscription, no passwords to protect. Three of its routes are reachable; the rest are not exposed |
+| 7 | Hono and Zod; plain SQL migrations and prepared statements instead of Drizzle | better-auth works directly with D1, and the important queries are single guarded statements that an ORM would only wrap |
 | 8 | Management messages are one-way; no chat between members, so no Durable Objects | Owner decision, 25 December 2026. Members already have WhatsApp and Google Chat groups |
 
 ## 3. Planned database (D1)
 
-All times are UTC in the database and shown in `Asia/Jerusalem`. All tables have `created_at` and `updated_at`.
+All times are UTC in the database and shown in `Asia/Jerusalem`. ✔ marks tables that exist (`platform/migrations/`).
 
 | Table | Key points |
 |---|---|
-| `users` | email (unique), name, optional phone, `status` pending / active / suspended, `role`, notification preferences, `last_active_at` |
-| `sessions`, `accounts`, `verifications` | Owned by better-auth |
-| `user_notes` | Administrative notes, kept apart so member queries cannot return them |
+| `users` ✔ | email (unique), name, optional phone, `status` pending / active / rejected / suspended, `role`, time of age confirmation, `last_active_at`. Notification preferences come with Phase 4 |
+| `sessions`, `accounts`, `verifications` ✔ | Used by better-auth. Google tokens, IP addresses and browser names are not stored |
+| `user_notes` ✔ | Administrative notes, kept apart so member queries cannot return them |
 | `events` | title, place, start, end, capacity, minimum, price, flexible-pass and general opening times, close and cancel deadlines, waiting-list mode, `state` draft / published / cancelled |
 | `passes` | member, track (fixed 16 / flexible 8), entries bought, validity dates, `status` active / frozen / ended, payment record |
 | `pass_entries` | History of entries used, returned or corrected. The balance is the sum, so it can always be explained. One use per registration |
@@ -74,7 +74,7 @@ All times are UTC in the database and shown in `Asia/Jerusalem`. All tables have
 | `announcements`, `notifications` | Management messages: one `announcements` row, one `notifications` row per recipient with its read time. `notifications` has a unique `dedupe_key`, so a retried job cannot notify twice |
 | `attachments` | Phase 5, only if content editing needs files |
 | `content_pages`, `settings` | Editable content and rules |
-| `audit_logs` | Actor, action, target, change. The application only adds rows |
+| `audit_logs` ✔ | Actor, action, target, change. No personal details. A trigger blocks edits |
 
 Differences from the brief, for simplicity:
 
@@ -102,7 +102,18 @@ WHERE e.id = ?3 AND e.state = 'published' AND ?4 >= e.opens_at AND ?4 < e.closes
 
 A partial unique index on `(event_id, user_id) WHERE status <> 'cancelled'` blocks duplicates. Cancelling and promoting the next person run in one D1 batch. Phase 3 must prove this with a concurrency test.
 
-## 4. Migration from Google Sheets
+## 4. Roles
+
+| | Member | Moderator | Administrator | Super administrator |
+|---|---|---|---|---|
+| See names and status, approve new accounts | | ✔ | ✔ | ✔ |
+| See email and phone, edit, suspend, notes, export, audit log | | | ✔ | ✔ |
+| Appoint moderators | | | ✔ | ✔ |
+| Appoint administrators | | | | ✔ |
+
+Rules live in `platform/src/permissions.ts` and are checked on the server for every request, against the database. Nobody acts on herself; only a super administrator acts on someone of equal rank; the last super administrator cannot be removed. Permission checks and the change itself use the same role and status, so two simultaneous actions cannot slip past each other.
+
+## 5. Migration from Google Sheets
 
 1. Owner exports the sheet and the Apps Script source. The export contains personal data and is **never committed**.
 2. An import tool validates each row, normalises phone numbers, reports duplicates, and runs as a dry run by default.

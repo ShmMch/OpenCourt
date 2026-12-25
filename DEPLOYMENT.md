@@ -40,19 +40,52 @@ To release: open a pull request from `main` to `production`, review staging, mer
 
 GitHub Pages stays online. Do not send players to the new address while a game's registration is open (ARCHITECTURE.md, section 4).
 
-## 3. Roll back
+## 3. Turn on accounts (staging)
+
+Until this is done the site works normally and `/account` says accounts are not open yet.
+
+1. **Database.** Cloudflare > **Storage & databases** > **D1** > **Create**, name `opencourt-staging`. Copy its **Database ID**. The ID is not a secret; give it to Claude or add this to `env.staging` in `platform/wrangler.jsonc`:
+
+   ```jsonc
+   "d1_databases": [{ "binding": "DB", "database_name": "opencourt-staging", "database_id": "<ID>", "migrations_dir": "migrations" }]
+   ```
+2. **Google login.** At <https://console.cloud.google.com> create a project, fill in the consent screen (audience **External**) and publish it. Then create an OAuth client of type **Web application** with this redirect address:
+
+   `https://opencourt-staging.<your-subdomain>.workers.dev/api/auth/callback/google`
+3. **Secrets.** In the `opencourt-staging` Worker > **Settings > Variables and Secrets**, add four entries of type **Secret**:
+
+| Name | Value |
+|---|---|
+| `BETTER_AUTH_SECRET` | A random text of 40 characters or more, for example from a password manager. Changing it signs everyone out |
+| `GOOGLE_CLIENT_ID` | From step 2 |
+| `GOOGLE_CLIENT_SECRET` | From step 2 |
+| `BOOTSTRAP_ADMIN_EMAIL` | The Google address of the first super administrator |
+
+4. **Deploy command.** Change it to `npm run migrate:staging && npx wrangler deploy --env staging`. If the build reports a missing permission, give its API token **D1: Edit**.
+5. Check that `/api/health` shows `"accounts":true`.
+
+### First administrator
+Sign in at `/account` with the `BOOTSTRAP_ADMIN_EMAIL` address and complete the form. The account becomes super administrator. This works once: as soon as a super administrator exists the setting is ignored. Appoint a second one from `/admin`, so that one lost Google account cannot lock everyone out.
+
+Branch previews have no accounts, because Google accepts only fixed redirect addresses. Production gets its own database, Google client and secrets, after approval.
+
+## 4. Back up and restore
+
+D1 keeps a restorable history on its own (Time Travel): 7 days on the free plan, 30 on the paid one. Restoring uses a Wrangler command that Claude can prepare; it replaces the whole database and needs approval. A restore has not been rehearsed yet (Phase 6). The CSV export is a list for people, not a backup.
+
+## 5. Roll back
 
 - **Fast:** Cloudflare > the Worker > **Deployments** > choose an earlier version > roll back.
 - **Permanent:** revert the pull request on GitHub.
 - **Whole platform:** send players back to the GitHub Pages address.
 
-Database rollback will be documented with the first migration in Phase 2.
+Migrations only add. If a release is rolled back, the older code keeps working with the newer database.
 
-## 4. Secrets
+## 6. Secrets
 
-Phase 1 has none. Later ones go in **Settings > Variables and Secrets**, type Secret, separately for each Worker. Never in this repository or in chat.
+They are set in **Settings > Variables and Secrets**, type Secret, separately for each Worker. Never in this repository or in chat.
 
-## 5. Troubleshooting
+## 7. Troubleshooting
 
 | Symptom | Cause |
 |---|---|
@@ -60,6 +93,6 @@ Phase 1 has none. Later ones go in **Settings > Variables and Secrets**, type Se
 | Build: configuration not found | Root directory is not `platform` |
 | Build: "inline event handler is not allowed" | A page uses `onclick="..."`; use `addEventListener` |
 | Build: "Live sign-up URL not found" | The sign-up URL in the site changed; update `scripts/build.mjs` |
+| `/account` says accounts are not open | The database entry or one of the secrets is missing, or `BETTER_AUTH_SECRET` is shorter than 32 characters |
+| Google shows `redirect_uri_mismatch` | The redirect address in step 2 differs from the site address |
 | Demo games on production | The production Worker uses the staging build command |
-
-First administrator, backup and restore: documented when they exist (Phase 2).

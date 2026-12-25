@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import app from '../src/index';
+import { app } from '../src/index';
 
 const env = (APP_ENV: string) => ({ APP_ENV, ASSETS: { fetch: async () => new Response('asset') } }) as never;
 const post = (body: unknown, e = 'staging') =>
@@ -9,7 +9,7 @@ const person = { action: 'signup', key: 'demo-open', name: 'שחקנית בדי�
 describe('api', () => {
   it('reports health with safe headers', async () => {
     const r = await app.request('/api/health', {}, env('staging'));
-    expect(await r.json()).toEqual({ ok: true, env: 'staging' });
+    expect(await r.json()).toEqual({ ok: true, env: 'staging', accounts: false });
     expect(r.headers.get('cache-control')).toBe('no-store');
     expect(r.headers.get('x-content-type-options')).toBe('nosniff');
     expect(r.headers.get('content-security-policy')).toContain("default-src 'none'");

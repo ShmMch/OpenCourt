@@ -25,6 +25,9 @@ An estimate, not a guarantee. Prices were read from Cloudflare's documentation i
 | R2 storage | 10 GB | – | $0.0185 per GB |
 | Build minutes | 3,000 a month | 6,000 a month | $0.005 per minute |
 
+## To check on staging
+The free plan allows 10 ms of CPU per request. Login code is heavier than static files, and its CPU time on Cloudflare has **not been measured yet**. If it goes over, accounts need the $5 plan even without email.
+
 ## Keeping it low
 - Polling is the main risk: 100 open tabs asking every 45 seconds make 192,000 requests a day, above the free limit. The new API will use a short shared cache and refresh less often when no registration is open.
 - Every list query needs an index, because D1 bills rows scanned, not rows returned.

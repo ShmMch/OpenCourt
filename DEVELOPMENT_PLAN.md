@@ -13,7 +13,14 @@ Each milestone ends with passing tests, a commit and an updated PROGRESS.md. Mer
 **Accepted when:** the staging address shows the full site with demo games, and GitHub Pages is unchanged.
 
 ## Phase 2: Accounts
-D1 with migrations, better-auth, profile, roles, approval and suspension, audit log, first administrator, Turnstile, rate limits.
+- [x] D1 migrations, Google login, profile, age confirmation, account deletion
+- [x] Roles, approval, suspension, notes, CSV export, audit log
+- [x] First administrator, rate limits, daily clean-up
+- [x] Account and administration pages in Hebrew
+- [ ] Database, Google login and secrets configured on staging (owner)
+- [ ] A real Google login tested on staging
+
+Turnstile moves to Phase 3: with Google login there is no form here for bots to fill, while game sign-up needs it.
 
 **Accepted when:** tests show that every role is refused on every route above its level, nobody can change their own role, a suspended member's sessions stop working, and the last super administrator cannot be removed.
 
