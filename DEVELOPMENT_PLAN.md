@@ -22,15 +22,15 @@ Event management, registration, waiting list, attendance, CSV export, admin area
 
 **Accepted when:** 50 simultaneous sign-ups for 12 places give exactly 12 confirmed and 38 waiting in a fair order; sign-ups outside the window are refused; exported cells cannot run as spreadsheet formulas; the dry-run import report is approved.
 
-## Phase 4: Notifications
-Inbox, unread counts, announcements, status-change notices, reminders, optional email.
+## Phase 4: Management messages and notifications
+One-way messages from the management to everyone or to one member, inbox, unread counts, history, status-change notices, reminders, optional email.
 
-**Accepted when:** running any job twice sends one notification, and preferences are respected.
+**Accepted when:** running any job twice sends one notification, preferences are respected, only administrators can send, and a member cannot read a message addressed to someone else.
 
-## Phase 5: Messaging, content, reports
-Private and group chat (off by default), reporting and blocking, attachments in R2, content editing, statistics.
+## Phase 5: Content, reports, automations
+Content editing, files in R2 if needed, statistics, configurable automations. Chat between members is out of scope.
 
-**Accepted when:** a non-member of a conversation cannot read it by any route, and a reconnecting client neither loses nor repeats messages.
+**Accepted when:** an administrator can update the FAQ and rules without editing code, unsafe HTML is rejected, and report totals match the database.
 
 ## Phase 6: Hardening and launch
 Security review, accessibility check, backup and restore rehearsal, cut-over plan.
@@ -42,4 +42,4 @@ Security review, accessibility check, backup and restore rehearsal, cut-over pla
 1. **Is an account required to sign up for a game?** Today a name and phone are enough. Suggested: keep that, with accounts optional.
 2. **How do members log in?** Suggested: Google plus a one-time email code. Email needs the paid Workers plan and an own domain. Google alone needs neither.
 3. **Are new accounts approved by hand?** Suggested: yes for accounts, no for game sign-up.
-4. **Minors.** High-school girls take part. Minimum age, parental consent and whether private chat is open to them are the owner's decision, with legal advice.
+4. **Minors.** High-school girls take part. Minimum age and parental consent are the owner's decision, with legal advice.

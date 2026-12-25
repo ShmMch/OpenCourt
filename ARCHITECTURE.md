@@ -39,8 +39,8 @@ Rules shown on the site: 8 to 12 players; opens 24 hours before; sign-up and can
 
 ```
 Browser ── static files ──────────────► Workers static assets (free, no code runs)
-   └────── /api/* ──► Worker (Hono) ──► D1   members, events, registrations, messages
-                          ├───────────► R2   private attachments (Phase 5)
+   └────── /api/* ──► Worker (Hono) ──► D1   members, events, registrations, notices
+                          ├───────────► R2   private files (Phase 5, if needed)
                           ├───────────► Email Service, Queues
                           └── Cron ───► reminders, waiting-list promotion, clean-up
 ```
@@ -56,7 +56,7 @@ Browser ── static files ──────────────► Worker
 | 5 | Three Wrangler environments with separate resources | A bare `wrangler deploy` cannot reach staging or production |
 | 6 | `better-auth` for accounts, **passwordless** (proposed) | Maintained library, own database, no subscription, and no password hashing within the free plan's CPU limit |
 | 7 | Hono, plus Drizzle and Zod from Phase 2 | Small, typed, run natively on Workers. Not installed before they are needed |
-| 8 | Durable Objects only for live chat (Phase 5) | Nothing earlier needs real time |
+| 8 | Management messages are one-way; no chat between members, so no Durable Objects | Owner decision, 25 December 2026. Members already have WhatsApp and Google Chat groups |
 
 ## 3. Planned database (D1)
 
@@ -69,8 +69,8 @@ All times are UTC in the database and shown in `Asia/Jerusalem`. All tables have
 | `user_notes` | Administrative notes, kept apart so member queries cannot return them |
 | `events` | title, place, start, end, capacity, minimum, price, open / close / cancel deadlines, waiting-list mode, `state` draft / published / cancelled |
 | `registrations` | event, user, `status` confirmed / waiting / cancelled, queue sequence, attendance |
-| `announcements`, `notifications` | `notifications` has a unique `dedupe_key`, so a retried job cannot notify twice |
-| `conversations`, `conversation_members`, `messages`, `attachments` | Phase 5 |
+| `announcements`, `notifications` | Management messages: one `announcements` row, one `notifications` row per recipient with its read time. `notifications` has a unique `dedupe_key`, so a retried job cannot notify twice |
+| `attachments` | Phase 5, only if content editing needs files |
 | `content_pages`, `settings` | Editable content and rules |
 | `audit_logs` | Actor, action, target, change. The application only adds rows |
 

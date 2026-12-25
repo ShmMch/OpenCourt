@@ -10,4 +10,5 @@
 - Project documentation
 
 ### Changed
+- Requirements: messaging means one-way management messages; chat between members was removed from the plan
 - The AI update workflow ignores `platform/` and Markdown files, so requests stay small and it cannot edit platform code
