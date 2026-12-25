@@ -1,4 +1,4 @@
-import { api, busy, day, el, field, phoneText, pill, ROLE } from './ui.js';
+import { api, busy, button, day, el, field, gameTime, PASS, PASS_STATE, phoneText, pill, ROLE, TRACK } from './ui.js';
 
 const main = document.getElementById('main');
 const show = (...nodes) => main.replaceChildren(...nodes);
@@ -61,6 +61,43 @@ function accountActions(user) {
   return card('החשבון', el('p', {}, 'מחוברת עם ', el('bdi', {}, user.email)), msg, el('div', { class: 'row' }, out, del));
 }
 
+const games = el('div', { class: 'app-main' });
+const HISTORY = { confirmed: 'השתתפת', cancelled: 'ביטלת', waiting: 'היית בהמתנה', event_cancelled: 'המשחק בוטל' };
+const DECLARATION = 'אני מצהירה שמצבי הבריאותי תקין ומאפשר פעילות ספורטיבית, ושההשתתפות במשחק היא באחריותי.';
+
+async function loadGames(note = '', noteFor = '') {
+  const r = await api('GET', '/api/me/games');
+  if (!r.ok) { games.replaceChildren(card('המשחקים שלי', el('p', { class: 'msg', role: 'alert' }, r.message))); return; }
+  const now = new Date().toISOString();
+  const one = g => {
+    const msg = el('p', { class: 'msg', role: 'alert' }, g.id === noteFor ? note : ''), url = '/api/me/games/' + g.id;
+    const send = async (method, body) => { const x = await api(method, url, body); await loadGames(x.ok ? '' : x.message, g.id); };
+    const parts = [el('b', {}, g.title), el('small', {}, [gameTime(g.startsAt), g.place, `${g.count} מתוך ${g.capacity} רשומות`].filter(Boolean).join(' · '))];
+    const closed = now >= g.closesAt;
+    if (g.cancelled) parts.push(el('p', {}, 'המשחק בוטל.', g.mine && g.mine.track !== 'single' ? ' הכניסה הוחזרה.' : ''));
+    else if (g.mine) {
+      const lose = g.mine.status === 'confirmed' && !g.mine.freeCancel;
+      parts.push(el('p', {}, el('span', { class: 'pill ' + (g.mine.status === 'confirmed' ? 'active' : 'pending') }, g.mine.status === 'confirmed' ? 'רשומה' : `בהמתנה, מקום ${g.mine.queue} בתור`), ' ' + TRACK[g.mine.track]));
+      if (!closed) parts.push(lose && el('p', { class: 'muted' }, 'עבר הזמן לביטול בלי ניצול כניסה.'),
+        button('ביטול ההרשמה', () => { if (confirm(lose ? 'אם תבטלי עכשיו, הכניסה תנוצל. לבטל?' : 'לבטל את ההרשמה למשחק?')) return send('DELETE'); }, 'linkish danger'));
+    } else if (closed) parts.push(el('p', { class: 'muted' }, 'ההרשמה נסגרה.'));
+    else if (now < g.opensAt) parts.push(el('p', { class: 'muted' }, `ההרשמה שלך תיפתח ב${gameTime(g.opensAt)}.`));
+    else {
+      const ok = el('input', { type: 'checkbox', id: 'ok-' + g.id });
+      parts.push(el('label', { class: 'check', for: 'ok-' + g.id }, ok, DECLARATION),
+        el('p', { class: 'muted' }, g.usesPass ? 'ההרשמה תנצל כניסה אחת מהמנוי. בהמתנה לא יורדת כניסה.' : `מחיר: ${g.price} ש"ח, משלמות במקום.`),
+        button(g.count >= g.capacity || g.waiting ? 'להרשמה לרשימת ההמתנה' : 'להרשמה', () => { if (!ok.checked) { msg.textContent = 'כדי להירשם צריך לאשר את ההצהרה.'; return; } return send('POST', { consent: true }); }, 'btn btn-solid'));
+    }
+    return el('li', {}, ...parts, msg);
+  };
+  games.replaceChildren(
+    card('המשחקים הקרובים', r.games.length ? el('ul', { class: 'log' }, ...r.games.map(one)) : el('p', { class: 'muted' }, 'אין כרגע משחקים קרובים.')),
+    card('המנוי שלי', r.passes.length ? el('ul', { class: 'log' }, ...r.passes.map(p => el('li', {}, el('b', {}, PASS[p.kind]), ` · ${PASS_STATE[p.status]}`,
+      el('small', {}, `נותרו ${p.balance} מתוך ${p.entries} · בתוקף עד ${day(p.expiresAt)}${p.paid ? '' : ' · עוד לא שולם'}`)))) : el('p', {}, 'אין לך מנוי. אפשר לשחק בכניסה חד־פעמית.'),
+    el('div', { class: 'row' }, el('a', { href: '/tracks' }, 'מה ההבדל בין המסלולים?'))),
+    ...(r.history.length ? [card('משחקים קודמים', el('ul', { class: 'log' }, ...r.history.map(h => el('li', {}, h.title, el('small', {}, `${gameTime(h.startsAt)} · ${h.attendance === 'absent' ? 'לא הגעת' : HISTORY[h.status]}`)))))] : []));
+}
+
 function render(user) {
   if (!user.complete) return show(profile(user, true), accountActions(user));
   const text = {
@@ -70,7 +107,8 @@ function render(user) {
   }[user.status];
   show(card(`שלום, ${user.name}`, el('div', {}, pill(user.status)), el('p', {}, text),
     el('div', { class: 'row' }, toGames(), user.permissions.includes('users.view') && el('a', { class: 'btn btn-solid', href: '/admin' }, 'לאזור הניהול'))),
-  profile(user, false), accountActions(user));
+  games, profile(user, false), accountActions(user));
+  if (user.status !== 'rejected') loadGames();
 }
 
 const r = await api('GET', '/api/me');

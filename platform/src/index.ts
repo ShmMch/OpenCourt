@@ -1,11 +1,11 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { secureHeaders } from 'hono/secure-headers';
 import { admin } from './admin';
-import { getAuth } from './auth';
 import { demo } from './demo';
 import { accountsReady, type AccountsEnv, type Env } from './env';
 import { fail, limit, needAccounts, sameOrigin, type App } from './http';
+import { games } from './games';
 import { me } from './me';
 import { cleanup } from './users';
 
@@ -29,20 +29,22 @@ app.use('/api/demo/*', async (c, next) => {
   await next();
 });
 app.route('/api/demo', demo);
+app.route('/api/games', games);
 
 // Only three of better-auth's routes are reachable. Its other endpoints are not exposed.
-app.use('/api/auth/*', sameOrigin, limit('AUTH_LIMITER'), needAccounts);
-app.post('/api/auth/google', c => getAuth(c.env as AccountsEnv, new URL(c.req.url).origin).api.signInSocial({
+const auth = async (c: Context<App>) => (await import('./auth')).getAuth(c.env as AccountsEnv, new URL(c.req.url).origin);
+app.use('/api/auth/*', sameOrigin, limit('AUTH_LIMITER', 'auth'), needAccounts);
+app.post('/api/auth/google', async c => (await auth(c)).api.signInSocial({
   body: { provider: 'google', callbackURL: '/account', errorCallbackURL: '/account', disableRedirect: true },
   headers: c.req.raw.headers,
   asResponse: true
 }));
-app.on(['GET'], '/api/auth/callback/google', c => getAuth(c.env as AccountsEnv, new URL(c.req.url).origin).handler(c.req.raw));
-app.post('/api/auth/sign-out', c => getAuth(c.env as AccountsEnv, new URL(c.req.url).origin).handler(c.req.raw));
+app.on(['GET'], '/api/auth/callback/google', async c => (await auth(c)).handler(c.req.raw));
+app.post('/api/auth/sign-out', async c => (await auth(c)).handler(c.req.raw));
 
-app.use('/api/me', sameOrigin, limit('API_LIMITER'));
+app.use('/api/me/*', sameOrigin, limit('API_LIMITER', 'me'));
 app.route('/api/me', me);
-app.use('/api/admin/*', sameOrigin, limit('API_LIMITER'));
+app.use('/api/admin/*', sameOrigin, limit('API_LIMITER', 'admin'));
 app.route('/api/admin', admin);
 
 app.notFound(c => c.req.path.startsWith('/api/') ? fail(c, 404, 'not_found', 'לא נמצא.') : c.env.ASSETS.fetch(c.req.raw));

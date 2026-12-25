@@ -82,6 +82,14 @@ Differences from the brief, for simplicity:
 - **The waiting list is a status in `registrations`**, not a second table. Promotion is then one update, and nobody can be in both lists.
 - **"Registration open", "full", "closed" and "completed" are calculated** from times and counts, so they cannot go stale.
 
+### Registration as built
+`platform/src/registrations.ts` holds all the rules, and `0002_games.sql` the tables. Differences from the first plan:
+- `registrations.seq` is the order of the queue. Confirmed or waiting is decided inside the INSERT.
+- A pass balance is the sum of `pass_entries`; it is not stored. An entry is taken when a place is confirmed, never while waiting.
+- Every cancellation promotes and charges the next in line in the same transaction.
+- `POST /api/games/exec` answers in the shape that `js/app.js` already used with Google, so the home page did not need a rewrite. Without a database (branch previews) it returns demo games.
+- Members register from `/account`, guests from the home page.
+
 ### Participation tracks
 
 Fixed-commitment places are created when a game is published. Flexible-pass holders can register from 48 hours before, everyone from 24 hours before; the server decides, not the page. Pass holders cancel free of charge until 24 hours before; later the place is still released, but the entry is used. Payment stays outside the site and is recorded by an administrator.

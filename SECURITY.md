@@ -15,10 +15,19 @@ Use **Security > Report a vulnerability** on GitHub if it is enabled (**Settings
 
 ## In place (Phase 1)
 - **Strict browser policy.** Only the site's own scripts run; inline scripts must match a hash computed at build time. Framing is blocked.
-- **Staging is isolated from live data** three ways: the build removes the live URL and fails if any remains, the browser policy blocks Google, and the demo API answers only in listed environments.
+- **Staging is isolated from live data** three ways: the build removes the live URL and fails if any remains, the browser policy blocks Google, and staging registers only in its own database.
 - **API:** no caching, 16 KB body limit, generic error messages. The error handler does not log request bodies.
 - **Supply chain:** exact versions with a lock file. `npm audit` reported 0 known issues on 25 December 2026.
 - CI has read-only access to the repository. No secrets exist in the platform code.
+
+## Games and registration (Phase 3)
+- The public answer holds only counts and the caller's own place, never names or phones.
+- A guest cancels with a random token. Only its SHA-256 hash is stored, and it travels in the request body, not in addresses.
+- Moderators see names and mark attendance. Phones, payments, passes and exports are for administrators.
+- Every management action on games and passes is in the audit log, except attendance and payment marks.
+- Deleting an account removes the name and phone from past games.
+- Robots: a hidden field and a limit per address. Turnstile is still needed before launch.
+- Names and phones of guests have no automatic deletion yet. The owner must choose a period before launch.
 
 ## Design for later phases
 - Turnstile on game sign-up.

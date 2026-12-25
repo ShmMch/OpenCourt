@@ -17,7 +17,7 @@ Community site for open women's and girls' basketball games in Elad, being exten
 | Command | Does |
 |---|---|
 | `npm ci` | Install exact dependency versions |
-| `npm run dev` | Local site with demo sign-up data |
+| `npm run dev` | Local site with a local database |
 | `npm run check` | Type check, unit and API tests, configuration check, browser tests |
 | `npm run deploy:staging` / `deploy:production` | Build and deploy (normally done by Cloudflare, see [DEPLOYMENT.md](DEPLOYMENT.md)) |
 

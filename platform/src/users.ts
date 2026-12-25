@@ -1,4 +1,5 @@
 import type { Role, Status } from './permissions';
+import { cancel } from './registrations';
 
 export type User = {
   id: string; name: string; email: string; email_verified: number; phone: string | null; role: Role; status: Status;
@@ -35,11 +36,18 @@ export async function changeUser(
 
 /** Remove an account and everything tied to it. The audit record keeps only the internal id. */
 export async function deleteOwnAccount(db: D1Database, userId: string): Promise<boolean> {
+  if (await db.prepare(`SELECT 1 FROM users WHERE id = ? AND NOT (${NOT_LAST_SUPER})`).bind(userId).first()) return false;
+  const now = new Date().toISOString();
+  const { results } = await db.prepare("SELECT r.id, r.event_id FROM registrations r JOIN events e ON e.id = r.event_id WHERE r.user_id = ? AND r.status <> 'cancelled' AND e.state = 'published' AND e.closes_at > ?")
+    .bind(userId, now).all<{ id: string; event_id: string }>();
+  for (const r of results) await cancel(db, r.id, r.event_id, now); // her places go to the next in line
   const res = await db.batch([
     db.prepare(`INSERT INTO audit_logs (actor_id, action, target_id) SELECT id, 'user.deleted', id FROM users WHERE id = ? AND ${NOT_LAST_SUPER}`).bind(userId),
+    // The games keep their numbers, without her details.
+    db.prepare(`UPDATE registrations SET name = 'חשבון שנמחק', phone = NULL WHERE user_id = (SELECT id FROM users WHERE id = ? AND ${NOT_LAST_SUPER})`).bind(userId),
     db.prepare(`DELETE FROM users WHERE id = ? AND ${NOT_LAST_SUPER}`).bind(userId)
   ]);
-  return res[1]!.meta.changes >= 1; // cascaded rows may be counted too
+  return res[2]!.meta.changes >= 1; // cascaded rows may be counted too
 }
 
 /** The configured owner becomes super administrator, once, and only while there is none. */

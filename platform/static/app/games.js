@@ -1,0 +1,120 @@
+import { api, button, busy, el, field, gameTime, phoneText, toLocal, TRACK } from './ui.js';
+
+const PHASE = {
+  draft: 'טיוטה', published: 'פורסם, הרישום עוד לא נפתח', flex: 'פתוח לבעלות מנוי', open: 'הרישום פתוח', full: 'מלא', closed: 'הרישום נסגר', completed: 'הסתיים', cancelled: 'בוטל'
+};
+const HOUR = 3600e3;
+const DEFAULTS = {
+  title: 'משחק כדורסל', place: '', mapUrl: '', startsAt: '', minutes: 90, capacity: 12, minPlayers: 8, fixedQuota: 8, price: 15,
+  flexHours: 48, openHours: 24, freeCancelHours: 24, closeMinutes: 30, autoPromote: true
+};
+const toForm = e => {
+  const start = Date.parse(e.startsAt), before = s => (start - Date.parse(s)) / HOUR;
+  return {
+    ...DEFAULTS, title: e.title, place: e.place, mapUrl: e.mapUrl ?? '', startsAt: toLocal(e.startsAt), minutes: Math.round(-before(e.endsAt) * 60), capacity: e.capacity,
+    minPlayers: e.minPlayers, fixedQuota: e.fixedQuota, price: e.price, flexHours: before(e.flexOpensAt), openHours: before(e.opensAt),
+    freeCancelHours: before(e.freeCancelUntil), closeMinutes: Math.round(before(e.closesAt) * 60), autoPromote: e.autoPromote
+  };
+};
+const weekLater = t => new Date(Date.parse(t + ':00Z') + 7 * 24 * HOUR).toISOString().slice(0, 16);
+
+/** The games tab: a list, one game with its players, and a form. */
+export function gamesTab(view, me) {
+  const manage = me.permissions.includes('events.manage');
+  const alertBox = () => el('p', { class: 'msg', role: 'alert' });
+
+  async function list(past = false) {
+    const r = await api('GET', '/api/admin/events' + (past ? '?past=1' : ''));
+    if (!r.ok) { view.replaceChildren(el('p', { class: 'msg', role: 'alert' }, r.message)); return; }
+    view.replaceChildren(
+      el('div', { class: 'row' }, manage && button('משחק חדש', () => form(DEFAULTS), 'btn btn-solid'), button(past ? 'למשחקים הקרובים' : 'למשחקים שהיו', () => list(!past))),
+      r.events.length ? el('ul', { class: 'people' }, ...r.events.map(e => el('li', {}, el('button', { type: 'button', on: { click: () => open(e.id) } },
+        el('b', {}, e.title), el('span', { class: 'pill ' + e.phase }, PHASE[e.phase]),
+        el('small', {}, [gameTime(e.startsAt), e.place, `${e.count} מתוך ${e.capacity}`, e.waiting && `${e.waiting} בהמתנה`].filter(Boolean).join(' · '))))))
+        : el('p', { class: 'muted' }, past ? 'עוד לא היו משחקים.' : 'אין משחקים קרובים.'));
+  }
+
+  function form(v, id) {
+    const msg = alertBox(), inputs = {};
+    const input = (key, label, props = {}) => field(label, inputs[key] = el('input', { value: v[key], ...props }));
+    const num = (key, label, min, max) => input(key, label, { type: 'number', min, max, step: 'any', inputMode: 'decimal' });
+    const auto = el('input', { type: 'checkbox', id: 'auto', checked: v.autoPromote });
+    const save = el('button', { class: 'btn btn-solid', type: 'submit' }, id ? 'שמירה' : 'שמירה כטיוטה');
+    const f = el('form', { class: 'card narrow', noValidate: true }, el('h2', {}, id ? 'עריכת משחק' : 'משחק חדש'),
+      input('title', 'שם המשחק', { maxLength: 80 }), input('startsAt', 'תאריך ושעה', { type: 'datetime-local' }), input('place', 'מקום', { maxLength: 120 }),
+      input('mapUrl', 'קישור למפה (לא חובה)', { type: 'url', dir: 'ltr', maxLength: 500, placeholder: 'https://' }),
+      el('div', { class: 'pair' }, num('capacity', 'מספר מקומות', 2, 60), num('minPlayers', 'מינימום שחקניות', 1, 60), num('price', 'מחיר בש"ח', 0, 1000), num('minutes', 'משך בדקות', 15, 600)),
+      el('details', {}, el('summary', {}, 'זמני הרישום והביטול'), el('div', { class: 'pair' },
+        num('fixedQuota', 'מקומות שמורים למנויות קבועות', 0, 60), num('flexHours', 'פתיחה לכרטיסיות, שעות לפני', 1, 720), num('openHours', 'פתיחה לכולן, שעות לפני', 1, 720),
+        num('freeCancelHours', 'ביטול בלי ניצול כניסה, שעות לפני', 0, 720), num('closeMinutes', 'סגירת הרישום, דקות לפני', 0, 1440)),
+      el('label', { class: 'check', for: 'auto' }, auto, 'מי שראשונה בהמתנה נכנסת אוטומטית כשמתפנה מקום')),
+      msg, el('div', { class: 'row' }, save, button('חזרה', () => id ? open(id) : list())));
+    f.addEventListener('submit', e => {
+      e.preventDefault();
+      busy(save, async () => {
+        const body = { autoPromote: auto.checked };
+        for (const [k, i] of Object.entries(inputs)) body[k] = i.type === 'number' ? (i.value === '' ? null : Number(i.value)) : i.value.trim();
+        const r = await api(id ? 'PATCH' : 'POST', '/api/admin/events' + (id ? '/' + id : ''), body);
+        if (r.ok) await open(id ?? r.id); else msg.textContent = r.message;
+      });
+    });
+    view.replaceChildren(f);
+    f.scrollIntoView({ block: 'nearest' });
+  }
+
+  async function open(id, note = '') {
+    const r = await api('GET', '/api/admin/events/' + encodeURIComponent(id));
+    if (!r.ok) { view.replaceChildren(el('p', { class: 'msg', role: 'alert' }, r.message)); return; }
+    const e = r.event, url = '/api/admin/events/' + id, msg = alertBox();
+    msg.textContent = note;
+    const send = async (method, path, body) => {
+      const x = await api(method, path, body);
+      if (x.ok) await open(id); else msg.textContent = x.message;
+    };
+    const live = !['draft', 'cancelled', 'completed'].includes(e.phase), over = Date.now() > Date.parse(e.startsAt);
+    const state = s => send('POST', url + '/state', { state: s });
+
+    const person = p => {
+      const path = '/api/admin/registrations/' + p.id;
+      const mark = (v, label) => el('button', {
+        class: 'chip-btn', type: 'button', 'aria-pressed': String(p.attendance === v), 'aria-label': `${label}: ${p.name}`,
+        on: { click: ev => busy(ev.currentTarget, () => send('POST', path + '/mark', { attendance: p.attendance === v ? null : v })) }
+      }, label);
+      return el('li', {}, el('div', {}, el('b', {}, p.name), el('small', {}, [TRACK[p.track], phoneText(p.phone), p.track === 'single' && p.paid && 'שילמה'].filter(Boolean).join(' · '))),
+        el('div', { class: 'row' },
+          p.status === 'confirmed' && e.phase !== 'cancelled' && [mark('present', 'הגיעה'), mark('absent', 'לא הגיעה')],
+          manage && p.status === 'confirmed' && p.track === 'single' && e.phase !== 'cancelled' && button(p.paid ? 'ביטול סימון תשלום' : 'סימון ששילמה', () => send('POST', path + '/mark', { paid: !p.paid }), 'linkish'),
+          manage && live && p.status === 'waiting' && button('הכנסה למשחק', () => send('POST', path + '/promote'), 'linkish'),
+          manage && live && button('הסרה', async () => {
+            if (!confirm(`להסיר את ${p.name} מהמשחק?`)) return;
+            const returnEntry = p.track !== 'single' && p.status === 'confirmed' && confirm('להחזיר לה את הכניסה? "ביטול" = הכניסה תוחזר רק אם עוד לא עבר זמן הביטול.');
+            await send('POST', path + '/cancel', { returnEntry });
+          }, 'linkish danger')));
+    };
+    const people = s => r.people.filter(p => p.status === s);
+    const section = (title, items) => items.length && [el('h2', {}, title), el('ul', { class: 'roster' }, ...items.map(person))];
+
+    const card = el('section', { class: 'card' },
+      el('div', { class: 'row' }, el('h2', {}, e.title), el('span', { class: 'pill ' + e.phase }, PHASE[e.phase])),
+      el('p', {}, [gameTime(e.startsAt), e.place, `${e.price} ש"ח`].filter(Boolean).join(' · ')),
+      el('p', {}, `${e.count} מתוך ${e.capacity} רשומות` + (e.waiting ? `, ${e.waiting} בהמתנה` : '') + (e.count < e.minPlayers && live ? `. חסרות עוד ${e.minPlayers - e.count} למינימום.` : '')),
+      el('p', { class: 'muted' }, `כרטיסיות מ${gameTime(e.flexOpensAt)} · כולן מ${gameTime(e.opensAt)} · סגירה ב${gameTime(e.closesAt)}`),
+      msg,
+      manage && el('div', { class: 'row' },
+        e.phase === 'draft' && button('פרסום המשחק', () => state('published'), 'btn btn-solid'),
+        !['cancelled', 'completed'].includes(e.phase) && button('עריכה', () => form(toForm(e), id)),
+        button('שכפול לשבוע הבא', () => { const v = toForm(e); form({ ...v, startsAt: weekLater(v.startsAt) }); }),
+        r.people.length > 0 && me.permissions.includes('users.export') && button('ייצוא לאקסל', () => { location.href = url + '/people.csv'; }),
+        live && !r.people.some(p => p.status !== 'cancelled') && button('החזרה לטיוטה', () => state('draft')),
+        live && button('ביטול המשחק', () => { if (confirm('לבטל את המשחק? כל הכניסות יוחזרו לבעלות המנויים. אי אפשר להחזיר משחק שבוטל.')) return state('cancelled'); }, 'linkish danger')));
+    for (const part of [section(over ? 'שחקניות ונוכחות' : 'רשומות', people('confirmed')), section('רשימת המתנה', people('waiting'))]) if (part) card.append(...part);
+    if (manage && live) {
+      const name = el('input', { maxLength: 60 }), phone = el('input', { type: 'tel', dir: 'ltr', maxLength: 20 });
+      card.append(el('h2', {}, 'הוספת שחקנית'), el('p', { class: 'muted' }, 'גם לפני פתיחת הרישום. אם אין מקום, היא תיכנס לרשימת ההמתנה.'),
+        el('div', { class: 'pair' }, field('שם', name), field('טלפון (לא חובה)', phone)),
+        el('div', { class: 'row' }, button('הוספה', () => send('POST', url + '/people', { name: name.value, phone: phone.value }))));
+    }
+    view.replaceChildren(el('div', { class: 'row' }, button('לכל המשחקים', () => list())), card);
+  }
+  list();
+}

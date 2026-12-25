@@ -2,6 +2,9 @@
 
 ## Unreleased
 ### Added
+- Games in the administration area: create, publish, edit, copy, cancel, attendance, payment marks, player export
+- Registration and waiting list in our own database, with participation tracks and a history of every entry (staging only)
+- My games and my pass in `/account`; a page that explains the tracks
 - Member accounts with Google login, approval, roles, suspension and self-deletion (off until configured)
 - Administration area: members, notes, CSV export, audit log
 - Cloudflare Worker with development, staging and production environments
@@ -12,6 +15,8 @@
 - Project documentation
 
 ### Changed
+- Staging shows games created in `/admin` instead of demo games
+- Request limits are counted separately for games, accounts and administration
 - Requirements: three participation tracks (fixed 16, flexible 8, single entry) planned for Phase 3
 - Requirements: messaging means one-way management messages; chat between members was removed from the plan
 - The AI update workflow ignores `platform/` and Markdown files, so requests stay small and it cannot edit platform code

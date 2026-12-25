@@ -3,7 +3,7 @@
 // The website source stays at the repository root, where GitHub Pages and the
 // "update the site with AI" workflow already use it. This script only copies it.
 //   production           byte-for-byte copy, uses the live Google Sheets sign-up service
-//   staging, development same site, but every sign-up call goes to /api/demo/exec (fake data)
+//   staging, development same site, but every sign-up call goes to our own /api/games/exec
 import { createHash } from 'node:crypto';
 import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -15,20 +15,20 @@ const PUBLIC_DIRS = ['css', 'js', 'img', 'fonts', 'assets'];
 const PUBLIC_FILES = /\.(html|xml|txt|ico|webmanifest)$/;
 
 const LIVE_API = /https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec/g;
-const DEMO_API = '/api/demo/exec';
+const OWN_API = '/api/games/exec'; // our own database, or demo games where there is none
 const LIVE_API_GUARD = String.raw`/^https:\/\/script\.google(usercontent)?\.com\//.test(API_URL)`;
 
 function count(text, needle) {
   return text.split(needle).length - 1;
 }
 
-/** Point the site at the demo API. Fails if the site changed in a way we no longer recognise. */
-export function useDemoApi({ html, appJs }) {
+/** Point the site at our own API. Fails if the site changed in a way we no longer recognise. */
+export function useOwnApi({ html, appJs }) {
   if (!html.match(LIVE_API) || !appJs.match(LIVE_API)) throw new Error('Live sign-up URL not found in index.html or js/app.js');
   if (count(appJs, LIVE_API_GUARD) !== 1) throw new Error('Sign-up URL check not found in js/app.js; update LIVE_API_GUARD in scripts/build.mjs');
   return {
-    html: html.replace(LIVE_API, DEMO_API).replace(/<link rel="preconnect" href="https:\/\/script\.google[^>]*>\n?/g, ''),
-    appJs: appJs.replace(LIVE_API, DEMO_API).replace(LIVE_API_GUARD, 'true')
+    html: html.replace(LIVE_API, OWN_API).replace(/<link rel="preconnect" href="https:\/\/script\.google[^>]*>\n?/g, ''),
+    appJs: appJs.replace(LIVE_API, OWN_API).replace(LIVE_API_GUARD, 'true')
   };
 }
 
@@ -78,9 +78,9 @@ export async function build(target, { root = path.resolve(PLATFORM, '..'), out =
 
   if (target !== 'production') {
     const htmlPath = path.join(out, 'index.html'), jsPath = path.join(out, 'js/app.js');
-    const demo = useDemoApi({ html: await readFile(htmlPath, 'utf8'), appJs: await readFile(jsPath, 'utf8') });
-    await writeFile(htmlPath, demo.html);
-    await writeFile(jsPath, demo.appJs);
+    const own = useOwnApi({ html: await readFile(htmlPath, 'utf8'), appJs: await readFile(jsPath, 'utf8') });
+    await writeFile(htmlPath, own.html);
+    await writeFile(jsPath, own.appJs);
   }
 
   const hashes = [];

@@ -1,6 +1,5 @@
 import type { Context, MiddlewareHandler } from 'hono';
 import { z } from 'zod';
-import { getAuth } from './auth';
 import { accountsReady, type AccountsEnv, type Env } from './env';
 import { can, type Permission } from './permissions';
 import { getUser, type User } from './users';
@@ -22,9 +21,10 @@ export const needAccounts: MiddlewareHandler<App> = async (c, next) => {
   await next();
 };
 
-export const limit = (name: 'AUTH_LIMITER' | 'API_LIMITER'): MiddlewareHandler<App> => async (c, next) => {
+/** Counted per address and per kind of use, because phones on one network can share an address. */
+export const limit = (name: 'AUTH_LIMITER' | 'API_LIMITER', use: string): MiddlewareHandler<App> => async (c, next) => {
   const limiter = c.env[name];
-  if (limiter && !(await limiter.limit({ key: c.req.header('cf-connecting-ip') ?? 'unknown' })).success)
+  if (limiter && !(await limiter.limit({ key: `${use}:${c.req.header('cf-connecting-ip') ?? 'unknown'}` })).success)
     return fail(c, 429, 'rate_limited', 'יותר מדי בקשות. נסי שוב בעוד דקה.');
   await next();
 };
@@ -32,6 +32,9 @@ export const limit = (name: 'AUTH_LIMITER' | 'API_LIMITER'): MiddlewareHandler<A
 /** Loads the signed-in user fresh from the database, so role and status changes apply immediately. */
 export const requireUser: MiddlewareHandler<App> = async (c, next) => {
   const env = c.env as AccountsEnv;
+  // Most visitors have no session: answer them without loading the auth library.
+  if (!/session_token=/.test(c.req.header('cookie') ?? '')) return fail(c, 401, 'signed_out', 'צריך להתחבר.');
+  const { getAuth } = await import('./auth');
   const { headers, response } = await getAuth(env, new URL(c.req.url).origin).api.getSession({ headers: c.req.raw.headers, returnHeaders: true });
   const user = response && (await getUser(env.DB, response.user.id));
   if (!user || user.status === 'suspended') return fail(c, 401, 'signed_out', 'צריך להתחבר.');
@@ -60,4 +63,13 @@ export const phoneField = z.string().max(25).transform((v, ctx) => {
   d = d.replace(/^\+?972/, '0');
   if (!/^05\d{8}$/.test(d)) { ctx.addIssue({ code: 'custom', message: 'phone' }); return z.NEVER; }
   return d;
+});
+
+// Spreadsheets run cells that start with these characters as formulas.
+const cell = (v: unknown) => {
+  const s = String(v ?? '');
+  return `"${(/^[=+\-@\t\r]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
+};
+export const csv = (c: Context, name: string, rows: unknown[][]) => c.body('\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n'), 200, {
+  'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${name}"`
 });

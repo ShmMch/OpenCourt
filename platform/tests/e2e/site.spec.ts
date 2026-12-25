@@ -15,7 +15,7 @@ test('page is Hebrew, right-to-left and never scrolls sideways', async ({ page }
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.locator('html')).toHaveAttribute('lang', 'he');
-  await expect(page.locator('.game-card')).toHaveCount(3);
+  await expect(page.locator('.game-card')).not.toHaveCount(0);
   for (const tab of ['how', 'rules', 'faq', 'blog']) {
     await page.locator(`#tab-${tab}`).click();
     await expect(page.locator(`#${tab}`)).toBeVisible();
@@ -33,10 +33,10 @@ test('blog posts and FAQ render', async ({ page }) => {
   await expect(page.locator('#faq-list details')).not.toHaveCount(0);
 });
 
-async function signUp(page: import('@playwright/test').Page, card: import('@playwright/test').Locator) {
+async function signUp(page: import('@playwright/test').Page, card: import('@playwright/test').Locator, name: string) {
   await card.locator('button.g-cta').click();
   const dlg = page.locator('dialog');
-  await dlg.locator('#d-name').fill('שחקנית בדיקה');
+  await dlg.locator('#d-name').fill(name);
   await dlg.locator('#d-phone').fill('123');
   await dlg.locator('#d-consent').check();
   await dlg.locator('button[type=submit]').click();
@@ -46,10 +46,10 @@ async function signUp(page: import('@playwright/test').Page, card: import('@play
   await expect(dlg).toBeHidden();
 }
 
-test('sign up, survive a reload, cancel', async ({ page }) => {
+test('sign up, survive a reload, cancel', async ({ page }, info) => {
   await page.goto('/');
   const card = page.locator('.game-card').first();
-  await signUp(page, card);
+  await signUp(page, card, `בודקת ${info.project.name}`);
   await expect(card).toContainText('נרשמת למשחק');
   await page.reload();
   await expect(card.locator('.g-cancel')).toBeVisible();
@@ -57,11 +57,25 @@ test('sign up, survive a reload, cancel', async ({ page }) => {
   await expect(card.locator('button.g-cta')).toHaveText('להרשמה');
 });
 
-test('a full game leads to the waiting list', async ({ page }) => {
+test('a full game leads to the waiting list', async ({ page }, info) => {
   await page.goto('/');
   const card = page.locator('.game-card').nth(1);
-  await signUp(page, card);
+  await signUp(page, card, `בודקת ${info.project.name}`);
   await expect(card).toContainText('את ברשימת ההמתנה');
+});
+
+test('before the general opening the card says that pass holders can register', async ({ page }) => {
+  await page.goto('/');
+  const card = page.locator('.game-card').nth(2);
+  await expect(card).toContainText('פתוח כעת לבעלות מנוי');
+  await expect(card).toContainText('הרישום הרגיל ייפתח בעוד');
+  await expect(card.locator('button.g-cta')).toHaveCount(0);
+});
+
+test('tracks page explains the three tracks and fits the screen', async ({ page }) => {
+  await page.goto('/tracks');
+  await expect(page.locator('.tracks .card')).toHaveCount(3);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });
 
 test('unknown page gives the Hebrew 404, API stays JSON', async ({ page, request }) => {

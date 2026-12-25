@@ -3,33 +3,41 @@
 Read this first in a new session, then ARCHITECTURE.md and DEVELOPMENT_PLAN.md.
 
 ## Now
-- Phases 1 and 2 and the injuries post are merged. The live GitHub Pages site changed only by the new post.
-- **Cloudflare:** free address `opencourt-il.workers.dev` and the database `opencourt-staging` (migration `0001` applied, no rows) exist. The staging Worker is not connected yet.
+- Phases 1 and 2 are merged and run on staging: https://opencourt-staging.opencourt-il.workers.dev . The owner signed in with Google and is super administrator.
+- Phase 3 is on the branch `platform/phase-3`: games, registration, waiting list, participation tracks, attendance, CSV, the `/tracks` page. The import tool is not built; it needs the Apps Script source.
+- The live site still uses Google Sheets. Phase 3 adds code paths to `js/app.js` that run only against our own server.
 - Planned domain: `opencourt.co.il`, bought by the owner from an Israeli registrar. Not bought yet.
+
+## Release order for Phase 3 (each step needs approval)
+1. Apply `0002_games.sql` to the staging database.
+2. Merge. This updates staging automatically, and copies `js/app.js` to the live site with no change for players.
 
 ## Tests run (25 December 2026)
 
 | Suite | Result |
 |---|---|
 | Type check | pass |
-| Unit, API and database (Vitest, local D1) | 99 of 99 |
-| Browser (Playwright, Chromium, desktop and 360 px) | 26 of 26 |
+| Unit, API and database (Vitest, local D1) | 155 of 155 |
+| Browser (Playwright, Chromium, desktop and 360 px) | 34 of 34 |
 | `wrangler deploy --dry-run`, staging and production | pass |
 
+Five rules were broken on purpose (13th player, queue jump, late return of an entry, pass window, a moderator promoting). Tests failed each time, as they should.
+
+**Measured on staging before Phase 3:** most requests use 3 to 8 ms of CPU, the Google callback 74 ms, some signed-out account checks 17 to 20 ms. The free plan allows 10 ms. Signed-out checks no longer load the login library; measure again after the merge.
+
 **Not tested:**
-- A real deployment of the Worker, including CPU time and rate limits there
-- A real Google login (tests use a fake Google answer)
+- Phase 3 on the real Cloudflare staging database
 - The live Apps Script service, on purpose
 - The Rubik web font, Safari and Firefox
 - The AI update workflow end to end after its file filter changed
 
 ## Waiting for the owner
-1. Connect the repository in Cloudflare: DEPLOYMENT.md, section 1.
-2. Then turn on accounts: section 3, steps 2 and 3.
-3. Before Phase 3 migration: the Apps Script source, and the sheet's column names with **no personal data**.
+1. Approval of the two release steps above.
+2. Before moving the real data: the Apps Script source, and the sheet's column names with **no personal data**.
+3. Before launch: Turnstile (needs a Cloudflare widget), and how long to keep names and phones of past games.
 
 ## Next
-Phase 3: events, registration, waiting list, then participation tracks.
+Import tool when the source arrives, then Phase 4: management messages and notifications.
 
 ## Things to know
 - `build.mjs` stops with a clear message if the sign-up URL or its check in `js/app.js` changes, or if a page uses an inline handler such as `onclick`. Fix the cause; do not remove the check.
@@ -38,4 +46,4 @@ Phase 3: events, registration, waiting list, then participation tracks.
 - `@playwright/test` is pinned to 1.63.0 to match the browser in the development environment.
 - The public home page has no link to `/account` yet. Add it when accounts open.
 - API tests use a real local D1 database. Browser tests rebuild theirs in `platform/tests/e2e/prepare.mjs`.
-- New administrative routes must be added to the `ROUTES` table in `platform/tests/accounts.test.ts`.
+- New administrative routes must be added to the `ROUTES` table in `platform/tests/accounts.test.ts` or `games.test.ts`.
