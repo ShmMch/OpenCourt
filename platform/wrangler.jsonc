@@ -1,0 +1,41 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // Top level = development. A bare `wrangler deploy` can therefore never touch staging or production.
+  "name": "opencourt",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-09",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "assets": {
+    "directory": "./dist/development",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    // Only API calls run the Worker. Every other request is a static asset, which is free.
+    "run_worker_first": ["/api/*"]
+  },
+  "vars": { "APP_ENV": "development" },
+  "env": {
+    // Deployed as "opencourt-staging". Uses demo data only.
+    "staging": {
+      "assets": {
+        "directory": "./dist/staging",
+        "binding": "ASSETS",
+        "not_found_handling": "404-page",
+        "run_worker_first": ["/api/*"]
+      },
+      "vars": { "APP_ENV": "staging" },
+      // Per-branch previews do not inherit vars, so they are declared again here.
+      "previews": { "vars": { "APP_ENV": "preview" } }
+    },
+    // Deployed as "opencourt-production". Uses the live Google Sheets sign-up service.
+    "production": {
+      "assets": {
+        "directory": "./dist/production",
+        "binding": "ASSETS",
+        "not_found_handling": "404-page",
+        "run_worker_first": ["/api/*"]
+      },
+      "vars": { "APP_ENV": "production" }
+    }
+  }
+}

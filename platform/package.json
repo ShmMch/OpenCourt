@@ -1,0 +1,33 @@
+{
+  "name": "opencourt-platform",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build:development": "node scripts/build.mjs development",
+    "build:staging": "node scripts/build.mjs staging",
+    "build:production": "node scripts/build.mjs production",
+    "dev": "npm run build:development && wrangler dev",
+    "deploy:staging": "npm run build:staging && wrangler deploy --env staging",
+    "deploy:production": "npm run build:production && wrangler deploy --env production",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "npm run build:development && npm run build:production && playwright test",
+    "check:config": "npm run build:staging && wrangler deploy --dry-run --env staging && npm run build:production && wrangler deploy --dry-run --env production",
+    "check": "npm run typecheck && npm test && npm run check:config && npm run test:e2e"
+  },
+  "dependencies": {
+    "hono": "5.0.5"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261223.1",
+    "@playwright/test": "1.63.0",
+    "@types/node": "22.20.8",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2",
+    "wrangler": "4.177.0"
+  }
+}
