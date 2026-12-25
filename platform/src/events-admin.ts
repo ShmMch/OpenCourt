@@ -4,9 +4,9 @@ import { REASONS } from './games';
 import { allow, csv, fail, nameField, phoneField, readBody, type App } from './http';
 import { can } from './permissions';
 import {
-  cancel, cancelEvent, counts, FIXED_LIMIT, getEvent, getRegistration, promote, register, reserveFixed, settleEvent, type Event, type Registration
+  cancel, cancelEvent, counts, FIXED_LIMIT, getEvent, getRegistration, promote, publishDue, register, reserveFixed, reserveUpcoming, settleEvent, type Event, type Registration
 } from './registrations';
-import { addMonths, hoursBefore, israelToUtc } from './time';
+import { addMonths, addWeeks, hoursBefore, israelToUtc } from './time';
 import { getUser } from './users';
 
 /** Mounted under /api/admin, after sign-in and "users.view" were checked. */
@@ -21,14 +21,19 @@ const when = z.string().transform((v, ctx) => {
   if (!d) { ctx.addIssue({ code: 'custom', message: 'time' }); return z.NEVER; }
   return d;
 });
-const EventBody = z.object({
+const Fields = z.object({
   title: z.string().trim().min(2).max(80), place: z.string().trim().max(120),
   mapUrl: z.union([z.literal(''), z.url({ protocol: /^https$/ }).max(500)]),
   startsAt: when, minutes: z.number().int().min(15).max(600),
   capacity: z.number().int().min(2).max(60), minPlayers: z.number().int().min(1).max(60), fixedQuota: z.number().int().min(0).max(60),
   price: z.number().int().min(0).max(1000), flexHours: z.number().min(1).max(720), openHours: z.number().min(1).max(720),
   freeCancelHours: z.number().min(0).max(720), closeMinutes: z.number().int().min(0).max(1440), autoPromote: z.boolean()
-}).refine(b => b.minPlayers <= b.capacity && b.fixedQuota <= b.capacity && b.flexHours >= b.openHours && b.openHours * 60 > b.closeMinutes);
+});
+const PUBLISH_HOURS = 7 * 24; // weekly games appear a week before
+const consistent = (b: z.infer<typeof Fields>) =>
+  b.minPlayers <= b.capacity && b.fixedQuota <= b.capacity && b.flexHours >= b.openHours && b.openHours * 60 > b.closeMinutes;
+const EventBody = Fields.refine(consistent);
+const NewEvents = Fields.extend({ weeks: z.number().int().min(1).max(26).default(1) }).refine(consistent);
 
 function columns(b: z.infer<typeof EventBody>) {
   return {
@@ -43,7 +48,7 @@ const phase = (e: Event, now: string, count: number) => e.state !== 'published' 
 const view = (e: Event, n: { count: number; waiting: number }, now: string) => ({
   id: e.id, title: e.title, place: e.place, mapUrl: e.map_url, startsAt: e.starts_at, endsAt: e.ends_at, capacity: e.capacity, minPlayers: e.min_players,
   fixedQuota: e.fixed_quota, price: e.price, flexOpensAt: e.flex_opens_at, opensAt: e.opens_at, freeCancelUntil: e.free_cancel_until,
-  closesAt: e.closes_at, autoPromote: !!e.auto_promote, phase: phase(e, now, n.count), ...n
+  closesAt: e.closes_at, autoPromote: !!e.auto_promote, publishAt: e.state === 'draft' ? e.publish_at : null, phase: phase(e, now, n.count), ...n
 });
 
 eventsAdmin.get('/events', allow('events.view'), async c => {
@@ -54,14 +59,17 @@ eventsAdmin.get('/events', allow('events.view'), async c => {
 });
 
 eventsAdmin.post('/events', allow('events.manage'), async c => {
-  const b = await readBody(c, EventBody);
-  if (!b) return fail(c, 400, 'invalid', 'כדאי לבדוק את הפרטים: תאריך, מספר מקומות וזמני ההרשמה.');
-  const cols = columns(b), id = crypto.randomUUID(), keys = Object.keys(cols);
-  await c.env.DB!.batch([
-    c.env.DB!.prepare(`INSERT INTO events (id, ${keys.join(', ')}) VALUES (?${', ?'.repeat(keys.length)})`).bind(id, ...Object.values(cols)),
-    log(c, 'event.created', id)
-  ]);
-  return c.json({ ok: true, id });
+  const b = await readBody(c, NewEvents);
+  if (!b) return fail(c, 400, 'invalid', 'כדאי לבדוק את הפרטים: תאריך, מספר מקומות, זמני ההרשמה ומספר השבועות (עד 26).');
+  const db = c.env.DB!, ids: string[] = [];
+  await db.batch(Array.from({ length: b.weeks }, (_, i) => {
+    const startsAt = addWeeks(b.startsAt, i), id = crypto.randomUUID();
+    const cols = { ...columns({ ...b, startsAt }), publish_at: b.weeks > 1 ? hoursBefore(startsAt, PUBLISH_HOURS) : null }, keys = Object.keys(cols);
+    ids.push(id);
+    return [db.prepare(`INSERT INTO events (id, ${keys.join(', ')}) VALUES (?${', ?'.repeat(keys.length)})`).bind(id, ...Object.values(cols)), log(c, 'event.created', id)];
+  }).flat());
+  if (b.weeks > 1) await publishDue(db, nowIso());
+  return c.json({ ok: true, id: ids[0], ids });
 });
 
 async function event(c: Context<App>): Promise<Event | Response> {
@@ -89,11 +97,21 @@ eventsAdmin.patch('/events/:id', allow('events.manage'), async c => {
   if (e instanceof Response) return e;
   if (e.state === 'cancelled') return fail(c, 409, 'conflict', 'אי אפשר לערוך משחק שבוטל.');
   const cols = columns(b), db = c.env.DB!, now = nowIso();
-  const res = await db.prepare(`UPDATE events SET ${Object.keys(cols).map(k => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?
-    AND (SELECT count(*) FROM registrations WHERE event_id = events.id AND status = 'confirmed') <= ?`).bind(...Object.values(cols), now, e.id, b.capacity).run();
+  const res = await db.prepare(`UPDATE events SET ${Object.keys(cols).map(k => `${k} = ?`).join(', ')}, updated_at = ?, publish_at = CASE WHEN publish_at IS NULL THEN NULL ELSE ? END WHERE id = ?
+    AND (SELECT count(*) FROM registrations WHERE event_id = events.id AND status = 'confirmed') <= ?`).bind(...Object.values(cols), now, hoursBefore(b.startsAt, PUBLISH_HOURS), e.id, b.capacity).run();
   if (!res.meta.changes) return fail(c, 409, 'conflict', 'כבר רשומות יותר שחקניות ממספר המקומות החדש.');
   await log(c, 'event.edited', e.id, { fields: Object.entries(cols).filter(([k, v]) => e[k as keyof Event] !== v).map(([k]) => k) }).run();
   await settleEvent(db, e.id, now); // more places may let someone in
+  return c.json({ ok: true });
+});
+
+/** Only a draft that nobody ever registered for. A published game is cancelled instead, so its history stays. */
+eventsAdmin.delete('/events/:id', allow('events.manage'), async c => {
+  const e = await event(c);
+  if (e instanceof Response) return e;
+  const res = await c.env.DB!.prepare("DELETE FROM events WHERE id = ?1 AND state = 'draft' AND NOT EXISTS (SELECT 1 FROM registrations WHERE event_id = ?1)").bind(e.id).run();
+  if (!res.meta.changes) return fail(c, 409, 'conflict', 'אפשר למחוק רק טיוטה שאף אחת לא נרשמה אליה.');
+  await log(c, 'event.deleted', e.id, { title: e.title, startsAt: e.starts_at }).run();
   return c.json({ ok: true });
 });
 
@@ -108,7 +126,7 @@ eventsAdmin.post('/events/:id/state', allow('events.manage'), async c => {
     ok = (await db.prepare("UPDATE events SET state = 'published', updated_at = ?2 WHERE id = ?1 AND state = 'draft' AND closes_at > ?2").bind(e.id, now).run()).meta.changes === 1;
     if (ok) await reserveFixed(db, e.id, now);
   } else if (b.state === 'cancelled') ok = await cancelEvent(db, e.id, now);
-  else ok = (await db.prepare("UPDATE events SET state = 'draft', updated_at = ?2 WHERE id = ?1 AND state = 'published' AND NOT EXISTS (SELECT 1 FROM registrations WHERE event_id = ?1 AND status <> 'cancelled')").bind(e.id, now).run()).meta.changes === 1;
+  else ok = (await db.prepare("UPDATE events SET state = 'draft', publish_at = NULL, updated_at = ?2 WHERE id = ?1 AND state = 'published' AND NOT EXISTS (SELECT 1 FROM registrations WHERE event_id = ?1 AND status <> 'cancelled')").bind(e.id, now).run()).meta.changes === 1;
   if (!ok) return fail(c, 409, 'conflict', b.state === 'draft' ? 'כבר יש נרשמות, אז אי אפשר להסתיר את המשחק. אפשר לבטל אותו.' : 'אי אפשר לעשות את זה במצב הנוכחי של המשחק.');
   await log(c, 'event.' + b.state, e.id).run();
   return c.json({ ok: true });
@@ -175,12 +193,6 @@ type Pass = { id: string; user_id: string; kind: 'fixed' | 'flex'; entries: numb
 export async function passesOf(db: D1Database, userId: string) {
   const { results } = await db.prepare('SELECT p.*, (SELECT coalesce(sum(delta), 0) FROM pass_entries WHERE pass_id = p.id) AS balance FROM passes p WHERE user_id = ? ORDER BY created_at DESC LIMIT 20').bind(userId).all<Pass & { balance: number }>();
   return results.map(p => ({ id: p.id, kind: p.kind, entries: p.entries, price: p.price, paid: !!p.paid_at, startsAt: p.starts_at, expiresAt: p.expires_at, status: p.status, balance: p.balance }));
-}
-
-/** Give the fixed track its places in games that are already published. */
-async function reserveUpcoming(db: D1Database, now: string) {
-  const { results } = await db.prepare("SELECT id FROM events WHERE state = 'published' AND closes_at > ? ORDER BY starts_at LIMIT 50").bind(now).all<{ id: string }>();
-  for (const e of results) await reserveFixed(db, e.id, now);
 }
 
 eventsAdmin.get('/users/:id/passes', allow('passes.manage'), async c => {

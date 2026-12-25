@@ -7,6 +7,7 @@ import { accountsReady, type AccountsEnv, type Env } from './env';
 import { fail, limit, needAccounts, sameOrigin, type App } from './http';
 import { games } from './games';
 import { me } from './me';
+import { publishDue } from './registrations';
 import { cleanup } from './users';
 
 export const app = new Hono<App>();
@@ -57,5 +58,9 @@ app.onError((err, c) => {
 
 export default {
   fetch: app.fetch,
-  async scheduled(_event, env) { if (env.DB) await cleanup(env.DB); }
+  async scheduled(_event, env) { 
+    if (!env.DB) return;
+    await publishDue(env.DB, new Date().toISOString());
+    await cleanup(env.DB);
+  }
 } satisfies ExportedHandler<Env>;

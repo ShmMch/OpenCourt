@@ -17,6 +17,10 @@ export function israelToUtc(local: string): string | null {
   return new Date(wall - offset(first)).toISOString();
 }
 
+/** The same hour on the clock in Israel, some weeks later. */
+export const addWeeks = (iso: string, weeks: number) =>
+  israelToUtc(new Date(Date.parse(iso) + offset(Date.parse(iso)) + weeks * 7 * 24 * HOUR).toISOString().slice(0, 16))!;
+
 export const hoursBefore = (iso: string, h: number) => new Date(Date.parse(iso) - h * HOUR).toISOString();
 export function addMonths(iso: string, months: number) {
   const d = new Date(iso), day = d.getUTCDate();

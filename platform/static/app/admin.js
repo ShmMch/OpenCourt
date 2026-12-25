@@ -9,7 +9,7 @@ const TO_STATUS = { active: { pending: 'אישור', rejected: 'אישור', sus
 const ACTION = {
   'user.edited': 'עריכת פרטים', 'user.status': 'שינוי סטטוס', 'user.role': 'שינוי תפקיד', 'user.note_added': 'הערה חדשה',
   'user.deleted': 'מחיקת חשבון עצמית', 'users.exported': 'ייצוא רשימת חברות', 'admin.bootstrapped': 'מינוי מנהלת־העל הראשונה',
-  'event.created': 'משחק חדש', 'event.edited': 'עריכת משחק', 'event.published': 'פרסום משחק', 'event.cancelled': 'ביטול משחק', 'event.draft': 'החזרת משחק לטיוטה',
+  'event.created': 'משחק חדש', 'event.edited': 'עריכת משחק', 'event.published': 'פרסום משחק', 'event.cancelled': 'ביטול משחק', 'event.draft': 'החזרת משחק לטיוטה', 'event.auto_published': 'פרסום אוטומטי', 'event.deleted': 'מחיקת טיוטה',
   'event.exported': 'ייצוא רשימת שחקניות', 'registration.added': 'הוספת שחקנית', 'registration.cancelled': 'הסרת שחקנית', 'registration.promoted': 'הכנסה מרשימת ההמתנה',
   'pass.created': 'מנוי חדש', 'pass.freeze': 'הקפאת מנוי', 'pass.unfreeze': 'ביטול הקפאה', 'pass.end': 'סיום מנוי', 'pass.paid': 'עדכון תשלום', 'pass.correct': 'תיקון כניסות'
 };
@@ -143,6 +143,7 @@ function describe(e) {
   if (e.action === 'user.role') return `${ROLE[d.from]} ← ${ROLE[d.to]}`;
   if (e.action === 'users.exported') return `${d.rows} שורות`;
   if (e.startsAt) return gameTime(e.startsAt);
+  if (e.action === 'event.deleted') return `${d.title}, ${gameTime(d.startsAt)}`;
   if (e.action === 'pass.correct') return `${d.delta > 0 ? '+' : ''}${d.delta}`;
   if (e.action === 'user.edited') return d.fields.map(f => ({ name: 'שם', phone: 'טלפון' })[f]).join(', ');
   return '';
@@ -152,7 +153,7 @@ async function auditView(view, page = 0) {
   if (!r.ok) { view.replaceChildren(el('p', { class: 'msg', role: 'alert' }, r.message)); return; }
   view.replaceChildren(r.entries.length ? el('ul', { class: 'log card' }, ...r.entries.map(e => el('li', {},
     el('b', {}, ACTION[e.action] ?? e.action), e.target && e.target !== e.actor ? ` · ${e.target}` : '', describe(e) && ` · ${describe(e)}`,
-    el('time', {}, `${when(e.createdAt)} · ${e.actor ?? 'חשבון שנמחק'}`)))) : el('p', { class: 'muted' }, 'עוד אין פעולות ביומן.'), pager(r, p => auditView(view, p)) || '');
+    el('time', {}, `${when(e.createdAt)} · ${e.actor ?? (e.action === 'event.auto_published' ? 'האתר' : 'חשבון שנמחק')}`)))) : el('p', { class: 'muted' }, 'עוד אין פעולות ביומן.'), pager(r, p => auditView(view, p)) || '');
 }
 
 const view = el('div', { class: 'app-main', role: 'tabpanel', id: 'panel' });

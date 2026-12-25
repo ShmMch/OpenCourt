@@ -139,3 +139,24 @@ test('administrator creates, publishes, fills, copies and cancels a game', async
   await page.getByRole('button', { name: 'ביטול המשחק' }).click();
   await expect(page.locator('.card .pill')).toHaveText('בוטל');
 });
+
+test('administrator creates a weekly game and deletes one week', async ({ page }, info) => {
+  const title = `משחק שבועי ${info.project.name}`;
+  page.on('dialog', d => d.accept());
+  await as(page, info.project.name, 'super');
+  await page.goto('/admin');
+  await page.getByRole('button', { name: 'משחק חדש', exact: true }).click();
+  await page.getByLabel('שם המשחק').fill(title);
+  await page.getByLabel('תאריך ושעה').fill('2031-01-05T20:00');
+  await page.getByLabel('חוזר כל שבוע').check();
+  await page.getByLabel('לכמה שבועות').fill('3');
+  await page.screenshot({ path: `test-results/weekly-${info.project.name}.png`, fullPage: true });
+  await page.getByRole('button', { name: 'יצירת המשחקים' }).click();
+  const mine = page.locator('.people button').filter({ hasText: title });
+  await expect(mine).toHaveCount(3);
+  await expect(mine.first()).toContainText('יפורסם לבד');
+  await expect(mine.nth(1)).toContainText('12 בינואר');
+  await mine.nth(1).click();
+  await page.getByRole('button', { name: 'מחיקת הטיוטה' }).click();
+  await expect(mine).toHaveCount(2);
+});
