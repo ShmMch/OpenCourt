@@ -54,6 +54,7 @@ demo.post('/exec', async c => {
   if (!body || typeof body !== 'object') return c.json({ ok: false, message: 'בקשה לא תקינה.' }, 400);
   const b = body as Record<string, unknown>;
 
+  if (b.action === 'status') return c.json(demoStatus(Array.isArray(b.tokens) ? b.tokens.map(String).slice(0, 20) : [], Date.now()));
   if (b.action === 'signup') {
     const game = GAMES.find(g => g.key === b.key);
     if (!game) return c.json({ ok: false, message: 'המשחק לא נמצא.' });

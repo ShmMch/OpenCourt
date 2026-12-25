@@ -18,9 +18,10 @@
   // Local database only: this id does not exist at Cloudflare.
   "d1_databases": [{ "binding": "DB", "database_name": "opencourt-dev", "database_id": "local-only", "migrations_dir": "migrations" }],
   // Per visitor address and per Cloudflare location. Every namespace_id must be unique in the account.
+  // Local only: every test browser has the same address. The real limits are under "env".
   "ratelimits": [
-    { "name": "AUTH_LIMITER", "namespace_id": "41001", "simple": { "limit": 20, "period": 60 } },
-    { "name": "API_LIMITER", "namespace_id": "41002", "simple": { "limit": 120, "period": 60 } }
+    { "name": "AUTH_LIMITER", "namespace_id": "41001", "simple": { "limit": 1000, "period": 60 } },
+    { "name": "API_LIMITER", "namespace_id": "41002", "simple": { "limit": 1000, "period": 60 } }
   ],
   "env": {
     // Deployed as "opencourt-staging". Uses demo data only.

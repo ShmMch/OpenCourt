@@ -2,7 +2,7 @@ import { mkdtemp, readFile, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { assertNoInlineHandlers, build, inlineScriptHashes, useDemoApi } from '../scripts/build.mjs';
+import { assertNoInlineHandlers, build, inlineScriptHashes, useOwnApi } from '../scripts/build.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const out = {};
@@ -18,7 +18,7 @@ describe('production build', () => {
       expect(await readFile(path.join(out.production, f)), f).toEqual(await readFile(path.join(root, f)));
   });
   it('publishes nothing but the site', async () => {
-    expect((await readdir(out.production)).sort()).toEqual(['404.html', '_headers', 'account.html', 'admin.html', 'app', 'css', 'img', 'index.html', 'js']);
+    expect((await readdir(out.production)).sort()).toEqual(['404.html', '_headers', 'account.html', 'admin.html', 'app', 'css', 'img', 'index.html', 'js', 'tracks.html']);
   });
   it('allows the live sign-up service and search engines', async () => {
     const h = await read('production', '_headers');
@@ -36,7 +36,7 @@ describe('staging build', () => {
     expect(h).toContain('noindex');
   });
   it('fails when the site no longer has the expected sign-up URL', () => {
-    expect(() => useDemoApi({ html: '', appJs: '' })).toThrow(/not found/);
+    expect(() => useOwnApi({ html: '', appJs: '' })).toThrow(/not found/);
   });
 });
 

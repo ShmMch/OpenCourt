@@ -152,7 +152,9 @@ const API_URL = 'https://script.google.com/macros/s/AKfycby-n0GOgBIXnkZxdzoNK-PX
       const early = window.__earlyStatus; window.__earlyStatus = null;
       try { const t = await early; return JSON.parse(t); } catch (x) { /* ננסה שוב רגיל */ }
     }
-    const r = await fetch(API_URL + '?action=status' + (tokens.length ? '&tokens=' + encodeURIComponent(tokens.join(',')) + '&token=' + encodeURIComponent(tokens[0]) : ''));
+    // השרת החדש מקבל את קודי הביטול בגוף הבקשה, כדי שלא יופיעו בכתובות
+    const r = API_URL.startsWith('/') ? await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'status', tokens: tokens.slice(0, 20) }) })
+      : await fetch(API_URL + '?action=status' + (tokens.length ? '&tokens=' + encodeURIComponent(tokens.join(',')) + '&token=' + encodeURIComponent(tokens[0]) : ''));
     const text = await r.text();
     try { return JSON.parse(text); } catch (x) { throw new Error('התשובה מהסקריפט אינה JSON (HTTP ' + r.status + '): ' + text.slice(0, 120)); }
   }
@@ -326,7 +328,7 @@ const API_URL = 'https://script.google.com/macros/s/AKfycby-n0GOgBIXnkZxdzoNK-PX
     const notOpen = when && now < openAt;
     const closed = when && !started && now >= closeAt; // ההרשמה נסגרת חצי שעה לפני המשחק
     const minP = g.min || st.min || MIN_PLAYERS;
-    const paused = !!st.paused;
+    const paused = !!st.paused, cancelled = !!g.cancelled;
     const mine = mineList.filter(x => x.key === key && key);
     const count = g.count || 0, waitN = g.waiting || 0;
 
@@ -339,7 +341,7 @@ const API_URL = 'https://script.google.com/macros/s/AKfycby-n0GOgBIXnkZxdzoNK-PX
     const full = count >= max;
     const waits = x => x.mine && x.mine > max; // ברשימת ההמתנה
     const myWait = mine.filter(waits);
-    const status = !when ? ['', 'פרטים בקרוב'] : paused ? ['', 'ההרשמה סגורה כרגע'] : started ? ['', 'המשחק התחיל'] : closed ? ['', 'ההרשמה נסגרה'] : notOpen ? ['', 'ההרשמה תיפתח בקרוב'] : full ? ['full', ''] : ['open', 'ההרשמה פתוחה'];
+    const status = !when ? ['', 'פרטים בקרוב'] : cancelled ? ['', 'המשחק בוטל'] : paused ? ['', 'ההרשמה סגורה כרגע'] : started ? ['', 'המשחק התחיל'] : closed ? ['', 'ההרשמה נסגרה'] : notOpen ? ['', 'ההרשמה תיפתח בקרוב'] : full ? ['full', ''] : ['open', 'ההרשמה פתוחה'];
     if (status[0] === 'full') status[1] = waitN ? 'מלא · ' + waitN + ' בהמתנה' : 'מלא · אפשר להמתין';
     const top = el('div', 'g-top');
     top.append(el('h3', null, g.title || st.title || 'משחק כדורסל'), el('span', 'badge ' + status[0], status[1]));
@@ -350,7 +352,8 @@ const API_URL = 'https://script.google.com/macros/s/AKfycby-n0GOgBIXnkZxdzoNK-PX
     if (g.mapUrl) { const a = el('a', null, 'לפתיחה במפות'); a.href = g.mapUrl; a.target = '_blank'; a.rel = 'noopener'; a.style.fontWeight = '700'; meta.append(a); }
 
     const cd = el('p', 'g-count');
-    if (when && !started) { cd.append('המשחק מתחיל בעוד '); cd.append(el('b', null, until(when.getTime() - now))); }
+    if (cancelled) { /* אין ספירה לאחור */ }
+    else if (when && !started) { cd.append('המשחק מתחיל בעוד '); cd.append(el('b', null, until(when.getTime() - now))); }
     else if (started) cd.append('המשחק כבר התחיל. נתראה בפעם הבאה!');
 
     const meter = el('div', 'meter');
@@ -361,11 +364,11 @@ const API_URL = 'https://script.google.com/macros/s/AKfycby-n0GOgBIXnkZxdzoNK-PX
     else txt.append(el('span', null, count + ' מתוך ' + max + ' נרשמו'), el('span', null, 'נותרו ' + Math.max(0, max - count) + ' מקומות'));
     meter.append(bar, txt);
     info.append(top, meta, cd);
-    if (when) info.append(meter);
-    if (when && !started && count < minP) // מינימום משתתפות
+    if (when && !cancelled) info.append(meter);
+    if (when && !started && !cancelled && count < minP) // מינימום משתתפות
       info.append(el('p', 'g-min', 'המשחק מתקיים מ־' + minP + ' נרשמות' + (closed ? '.' : ' · חסרות עוד ' + (minP - count))));
     // משחק מלא, למי שעוד לא רשומה: מה זה אומר ומה יקרה אם תירשם
-    if (full && when && !started && !closed && !paused && !notOpen && !mine.length) {
+    if (full && when && !started && !cancelled && !closed && !paused && !notOpen && !mine.length) {
       const bn = el('div', 'wl-box'); const ic = el('span', 'wl-ic'); ic.innerHTML = hourglassSvg;
       const t = el('div');
       t.append(el('b', null, 'המשחק מלא, אבל יש רשימת המתנה'),
@@ -377,7 +380,9 @@ const API_URL = 'https://script.google.com/macros/s/AKfycby-n0GOgBIXnkZxdzoNK-PX
 
     const box2 = el('div', 'g-act');
     const line = gameLine(when, g);
-    if (!when || started) {
+    if (cancelled) {
+      box2.append(el('p', 'g-note', g.stage || 'המשחק בוטל.'));
+    } else if (!when || started) {
       /* אין מה לעשות */
     } else if (mine.length) {
       const anyIn = mine.some(x => !waits(x)), anyWait = mine.some(waits);
@@ -436,7 +441,8 @@ const API_URL = 'https://script.google.com/macros/s/AKfycby-n0GOgBIXnkZxdzoNK-PX
     } else if (closed) {
       box2.append(el('p', 'g-note', 'ההרשמה נסגרה חצי שעה לפני המשחק. נתראה בפעם הבאה!'));
     } else if (notOpen) {
-      box2.append(el('p', 'g-note', 'ההרשמה תיפתח בעוד ' + until(openAt - now) + '.'));
+      if (g.stage) box2.append(el('p', 'g-note', g.stage + ' הרישום הרגיל ייפתח בעוד ' + until(openAt - now) + '.'));
+      else box2.append(el('p', 'g-note', 'ההרשמה תיפתח בעוד ' + until(openAt - now) + '.'));
     } else {
       const b = el('button', 'btn btn-solid g-cta' + (full ? ' btn-wait' : ''), full ? 'להרשמה לרשימת ההמתנה' : 'להרשמה'); b.type = 'button';
       b.addEventListener('click', () => dlg.open(line, full, false, key));
@@ -446,7 +452,7 @@ const API_URL = 'https://script.google.com/macros/s/AKfycby-n0GOgBIXnkZxdzoNK-PX
     info.append(box2);
     card.append(dt, info);
 
-    if (when && !started && !closed && !paused && !notOpen) {
+    if (when && !started && !cancelled && !closed && !paused && !notOpen) {
       if (myWait.length && myWait.length === mine.length) fabs.push(['wait-me', 'ברשימת ההמתנה · מקום ' + (Math.min(...myWait.map(x => x.mine)) - max)]);
       else if (mine.length) fabs.push(['in', 'נרשמת · למשחק ב' + dayName(when)]);
       else fabs.push(full ? ['wait', 'להרשמה לרשימת ההמתנה'] : ['open', 'להרשמה למשחק הקרוב']);

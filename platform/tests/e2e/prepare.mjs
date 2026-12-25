@@ -19,7 +19,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   writeFileSync(`${DIR}/seed.sql`, people.map(([id, name, role, status, done]) =>
     `INSERT INTO users (id, name, email, email_verified, role, status, adult_confirmed_at) VALUES ('${id}', '${name}', '${id}@example.test', 1, '${role}', '${status}', ${done ? `'${now}'` : 'NULL'});\n` +
     `INSERT INTO sessions (id, user_id, token, expires_at, created_at, updated_at) VALUES ('s-${id}', '${id}', 'token-${id}', '${later}', '${now}', '${now}');`).join('\n'));
+  const at = h => new Date(Math.floor(Date.now() / 3600e3) * 3600e3 + h * 3600e3).toISOString();
+  const games = [['e-open', 'משחק פתוח', 20, 7], ['e-full', 'משחק מלא', 22, 14], ['e-flex', 'משחק לבעלות מנוי', 40, 0]];
+  writeFileSync(`${DIR}/games.sql`, games.map(([id, title, h, taken]) =>
+    `INSERT INTO events (id, title, place, starts_at, ends_at, capacity, min_players, fixed_quota, price, state, flex_opens_at, opens_at, free_cancel_until, closes_at) VALUES ('${id}', '${title}', 'אולם לדוגמה', '${at(h)}', '${at(h + 2)}', 12, 8, 8, 15, 'published', '${at(h - 48)}', '${at(h - 24)}', '${at(h - 24)}', '${at(h - 0.5)}');\n` +
+    Array.from({ length: taken }, (_, i) => `INSERT INTO registrations (id, event_id, name, phone, track, status, created_at) VALUES ('${id}-${i}', '${id}', 'שחקנית ${i}', '0500000000', 'single', '${i < 12 ? 'confirmed' : 'waiting'}', '${now}');`).join('\n')).join('\n'));
   const wrangler = (...a) => execFileSync('npx', ['wrangler', 'd1', ...a, '--local', '--persist-to', DIR], { stdio: 'inherit' });
   wrangler('migrations', 'apply', 'DB');
-  wrangler('execute', 'DB', '--file', `${DIR}/seed.sql`);
+  for (const f of ['seed', 'games']) wrangler('execute', 'DB', '--file', `${DIR}/${f}.sql`);
 }

@@ -7,7 +7,7 @@ export function el(tag, props = {}, ...children) {
     else if (k.includes('-') || k === 'role' || k === 'for') n.setAttribute(k, v);
     else n[k] = v;
   }
-  n.append(...children.filter(c => c != null && c !== false));
+  n.append(...children.flat().filter(c => c != null && c !== false));
   return n;
 }
 
@@ -35,3 +35,17 @@ export async function busy(button, fn) {
   button.disabled = true;
   try { await fn(); } finally { button.disabled = false; }
 }
+
+export const TRACK = { single: 'חד־פעמי', flex: 'כרטיסייה', fixed: 'קבועה' };
+export const PASS = { fixed: 'מנוי קבוע · 16 משחקים', flex: 'כרטיסייה גמישה · 8 כניסות' };
+export const PASS_STATE = { active: 'פעיל', frozen: 'מוקפא', ended: 'הסתיים' };
+const gd = new Intl.DateTimeFormat('he-IL', { timeZone: 'Asia/Jerusalem', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+export const gameTime = s => gd.format(new Date(s));
+const local = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Jerusalem', dateStyle: 'short', timeStyle: 'short' });
+/** Value for a datetime-local field, on the clock in Israel. */
+export const toLocal = s => local.format(new Date(s)).replace(' ', 'T');
+export const button = (text, fn, cls = 'btn btn-line') => {
+  const b = el('button', { class: cls, type: 'button' }, text);
+  b.addEventListener('click', () => busy(b, fn));
+  return b;
+};

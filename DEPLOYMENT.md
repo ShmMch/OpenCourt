@@ -4,7 +4,7 @@ Everything is done in the browser. Steps follow Cloudflare's documentation as of
 
 | Worker | Built from | Sign-up data |
 |---|---|---|
-| `opencourt-staging` | `main`, plus a preview per branch | Fake |
+| `opencourt-staging` | `main`, plus a preview per branch | Test games only; previews show demo games |
 | `opencourt-production` | `production` branch only | Live Google Sheet |
 
 Merging to `main` also updates GitHub Pages, as it always has.
@@ -26,7 +26,7 @@ Merging to `main` also updates GitHub Pages, as it always has.
 
 4. Under **Settings > Build > Branch control**, enable preview builds.
 5. Database changes are **not** part of the build: its default token has no D1 permission. Claude applies each new file from `platform/migrations/` after approval, before the code that needs it is merged. With a token that has **D1: Edit**, `npm run migrate:staging` does the same.
-6. Check `https://opencourt-staging.opencourt-il.workers.dev/api/health`. It should show `"env":"staging"`. The home page should show three games titled "משחק לדוגמה".
+6. Check `https://opencourt-staging.opencourt-il.workers.dev/api/health`. It should show `"env":"staging"`. The home page shows the games published in `/admin`.
 
 Preview addresses are public, although search engines are told not to index them. They contain demo data only.
 

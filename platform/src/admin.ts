@@ -1,12 +1,14 @@
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
-import { allow, fail, nameField, needAccounts, phoneField, readBody, requireUser, type App } from './http';
+import { eventsAdmin } from './events-admin';
+import { allow, csv, fail, nameField, needAccounts, phoneField, readBody, requireUser, type App } from './http';
 import { assignableRoles, can, canActOn, permissionForStatus, ROLES } from './permissions';
 import { changeUser, getUser, USER_COLUMNS, type User } from './users';
 
 const PAGE = 50;
 export const admin = new Hono<App>();
 admin.use(needAccounts, requireUser, allow('users.view'));
+admin.route('/', eventsAdmin);
 
 /** Only fields the viewer may see. */
 function view(viewer: User, u: User) {
@@ -46,20 +48,12 @@ admin.get('/users', async c => {
   return c.json({ ok: true, page, more: results.length > PAGE, users: results.slice(0, PAGE).map(u => view(c.get('user'), u)) });
 });
 
-// Spreadsheets run cells that start with these characters as formulas.
-const cell = (v: unknown) => {
-  const s = String(v ?? '');
-  return `"${(/^[=+\-@\t\r]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
-};
 admin.get('/users.csv', allow('users.export'), async c => {
   const f = filters(c), db = c.env.DB!;
   const { results } = await db.prepare(`SELECT ${USER_COLUMNS} FROM users${f.sql} ORDER BY created_at DESC, id LIMIT 5000`).bind(...f.bind).all<User>();
   await db.prepare("INSERT INTO audit_logs (actor_id, action, detail) VALUES (?, 'users.exported', ?)").bind(c.get('user').id, JSON.stringify({ rows: results.length })).run();
-  const rows = [['שם', 'אימייל', 'טלפון', 'תפקיד', 'סטטוס', 'תאריך הצטרפות'],
-    ...results.map(u => [u.name, u.email, u.phone?.replace(/^(\d{3})/, '$1-'), u.role, u.status, u.created_at.slice(0, 10)])];
-  return c.body('\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n'), 200, {
-    'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="members.csv"'
-  });
+  return csv(c, 'members.csv', [['שם', 'אימייל', 'טלפון', 'תפקיד', 'סטטוס', 'תאריך הצטרפות'],
+    ...results.map(u => [u.name, u.email, u.phone?.replace(/^(\d{3})/, '$1-'), u.role, u.status, u.created_at.slice(0, 10)])]);
 });
 
 admin.get('/users/:id', async c => {
@@ -140,8 +134,8 @@ admin.post('/users/:id/notes', allow('users.notes'), async c => {
 
 admin.get('/audit', allow('audit.view'), async c => {
   const page = pageOf(c);
-  const { results } = await c.env.DB!.prepare(`SELECT l.id, l.action, l.detail, l.created_at AS createdAt, a.name AS actor, t.name AS target
-    FROM audit_logs l LEFT JOIN users a ON a.id = l.actor_id LEFT JOIN users t ON t.id = l.target_id ORDER BY l.id DESC LIMIT ? OFFSET ?`)
+  const { results } = await c.env.DB!.prepare(`SELECT l.id, l.action, l.detail, l.created_at AS createdAt, a.name AS actor, coalesce(t.name, e.title) AS target, e.starts_at AS startsAt
+    FROM audit_logs l LEFT JOIN users a ON a.id = l.actor_id LEFT JOIN users t ON t.id = l.target_id LEFT JOIN events e ON e.id = l.target_id ORDER BY l.id DESC LIMIT ? OFFSET ?`)
     .bind(PAGE + 1, page * PAGE).all<{ detail: string }>();
   return c.json({ ok: true, page, more: results.length > PAGE, entries: results.slice(0, PAGE).map(r => ({ ...r, detail: JSON.parse(r.detail) })) });
 });

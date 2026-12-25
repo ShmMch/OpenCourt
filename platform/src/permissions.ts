@@ -7,10 +7,11 @@ export type Permission =
   | 'users.review'   // approve or reject new accounts
   | 'users.contact'  // email and phone
   | 'users.edit' | 'users.suspend' | 'users.role' | 'users.notes' | 'users.export'
-  | 'audit.view';
+  | 'audit.view'
+  | 'events.view' | 'events.attendance' | 'events.manage' | 'passes.manage';
 
-const MODERATOR: Permission[] = ['users.view', 'users.review'];
-const ADMIN: Permission[] = [...MODERATOR, 'users.contact', 'users.edit', 'users.suspend', 'users.role', 'users.notes', 'users.export', 'audit.view'];
+const MODERATOR: Permission[] = ['users.view', 'users.review', 'events.view', 'events.attendance'];
+const ADMIN: Permission[] = [...MODERATOR, 'users.contact', 'users.edit', 'users.suspend', 'users.role', 'users.notes', 'users.export', 'audit.view', 'events.manage', 'passes.manage'];
 const GRANTS: Record<Role, Permission[]> = { member: [], moderator: MODERATOR, admin: ADMIN, super: ADMIN };
 
 type Actor = { id: string; role: Role; status: Status };

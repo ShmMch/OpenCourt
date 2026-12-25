@@ -4,6 +4,7 @@
 .app-top h1{font-size:28px;color:var(--brand);flex:1}
 .app-main{display:grid;gap:20px;padding-block:8px 64px}
 .app-main>*{min-width:0}
+.app-main .app-main{padding:0}
 .muted{color:var(--muted)}
 .card{background:var(--bg);border:2px solid var(--pink-line);border-radius:20px;padding:22px;display:grid;gap:14px}
 .card.narrow{max-width:560px}
@@ -39,3 +40,22 @@ dialog.sheet{border:0;border-radius:20px;padding:0;width:min(620px,calc(100vw - 
 dialog.sheet::backdrop{background:rgb(59 34 49 / .5)}
 dialog.sheet .card{border:0}
 @media (max-width:640px){.filters{grid-template-columns:1fr}}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}
+.card details{padding:4px 14px 14px}
+.card summary{cursor:pointer;font-weight:700;color:var(--brand);padding-block:6px}
+.card details .pair,.card details .field{margin-block:8px}
+.log small,.roster small{display:block;color:var(--muted)}
+.pill.open,.pill.flex{background:#E3F4E8;color:#1D6B3A}
+.pill.full{background:var(--orange-soft);color:var(--orange-ink)}
+.pill.cancelled,.pill.closed,.pill.completed,.pill.draft{background:#EEE8EB;color:var(--ink-soft)}
+.roster{list-style:none;margin:0;padding:0}
+.roster li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 16px;border-bottom:1px solid var(--pink-line);padding-block:10px}
+.chip-btn{font:inherit;font-size:15px;color:var(--ink);background:#fff;border:2px solid var(--pink-line);border-radius:999px;padding:6px 14px;min-height:40px;cursor:pointer}
+.chip-btn[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:#fff}
+.tracks{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;align-items:start}
+.tracks h2{margin:0}.tracks ul{margin:0;padding-inline-start:20px;display:grid;gap:8px}
+.table-wrap{overflow-x:auto}
+.table-wrap table{border-collapse:collapse;width:100%;min-width:560px}
+.table-wrap th,.table-wrap td{border-bottom:1px solid var(--pink-line);padding:10px;text-align:start;vertical-align:top}
+@media (max-width:820px){.tracks{grid-template-columns:1fr}}
+@media (max-width:420px){.pair{grid-template-columns:1fr}}

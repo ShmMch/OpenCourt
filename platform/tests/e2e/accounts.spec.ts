@@ -42,6 +42,7 @@ test('administrator searches, approves, adds a note and sees the log', async ({ 
   const name = `ממתינה ${info.project.name}`;
   await as(page, info.project.name, 'super');
   await page.goto('/admin');
+  await page.getByRole('tab', { name: 'חברות' }).click();
   await page.getByLabel('חיפוש לפי שם, אימייל או טלפון').fill(name);
   await expect(page.locator('.people li')).toHaveCount(1);
   await page.locator('.people button').click();
@@ -59,12 +60,13 @@ test('administrator searches, approves, adds a note and sees the log', async ({ 
 test('moderator can review but sees no contact details', async ({ page }, info) => {
   await as(page, info.project.name, 'moderator');
   await page.goto('/admin');
+  await page.getByRole('tab', { name: 'חברות' }).click();
   await page.getByLabel('חיפוש לפי שם').fill(`חברה ${info.project.name}`);
   await page.locator('.people button').first().click();
   await expect(page.locator('dialog')).not.toContainText('example.test');
   await expect(page.locator('dialog').getByRole('button', { name: 'השעיה' })).toHaveCount(0);
   await page.locator('dialog').getByRole('button', { name: 'סגירה' }).click();
-  await expect(page.getByRole('tab')).toHaveCount(1);
+  await expect(page.getByRole('tab')).toHaveCount(2); // games and members, no log
 });
 
 test('member is kept out of the administration area', async ({ page }, info) => {
@@ -76,4 +78,64 @@ test('member is kept out of the administration area', async ({ page }, info) => 
 test('production without account settings says so', async ({ page }) => {
   await page.goto('http://localhost:8788/account');
   await expect(page.locator('h2')).toHaveText('החשבונות עוד לא נפתחו');
+});
+
+test('administrator opens a pass and the member registers before everyone else', async ({ browser }, info) => {
+  const p = info.project.name, use = info.project.use as object;
+  const admin = await (await browser.newContext(use)).newPage(), member = await (await browser.newContext(use)).newPage();
+  for (const x of [admin, member]) { await x.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, contentType: 'text/css', body: '' })); x.on('dialog', d => d.accept()); }
+  await as(admin, p, 'super'); await as(member, p, 'member');
+
+  await member.goto('/account');
+  const game = member.locator('.log li').filter({ hasText: 'משחק לבעלות מנוי' }).first();
+  await expect(game).toContainText('ההרשמה שלך תיפתח');
+
+  await admin.goto('/admin');
+  await admin.getByRole('tab', { name: 'חברות' }).click();
+  await admin.getByLabel('חיפוש לפי שם, אימייל או טלפון').fill(`חברה ${p}`);
+  await expect(admin.locator('.people li')).toHaveCount(1);
+  await admin.locator('.people button').click();
+  await admin.getByLabel('התשלום התקבל').check();
+  await admin.getByRole('button', { name: 'פתיחת כרטיסייה' }).click();
+  await expect(admin.locator('dialog')).toContainText('נותרו 8 מתוך 8');
+
+  await member.reload();
+  await game.getByRole('button', { name: 'להרשמה' }).click();
+  await expect(game.locator('.msg')).toContainText('לאשר את ההצהרה');
+  await game.getByRole('checkbox').check();
+  await game.getByRole('button', { name: 'להרשמה' }).click();
+  await expect(game).toContainText('רשומה');
+  await expect(member.locator('#main')).toContainText('נותרו 7 מתוך 8');
+  await game.getByRole('button', { name: 'ביטול ההרשמה' }).click();
+  await expect(member.locator('#main')).toContainText('נותרו 8 מתוך 8');
+  expect(await member.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+});
+
+test('administrator creates, publishes, fills, copies and cancels a game', async ({ page }, info) => {
+  const title = `משחק חדש ${info.project.name}`;
+  page.on('dialog', d => d.accept());
+  await as(page, info.project.name, 'super');
+  await page.goto('/admin');
+  await page.getByRole('button', { name: 'משחק חדש', exact: true }).click();
+  await page.getByLabel('שם המשחק').fill(title);
+  await page.getByRole('button', { name: 'שמירה כטיוטה' }).click();
+  await expect(page.locator('form .msg')).toContainText('תאריך');
+  await page.getByLabel('תאריך ושעה').fill('2030-01-06T20:00');
+  await page.getByRole('button', { name: 'שמירה כטיוטה' }).click();
+  await expect(page.locator('.card .pill')).toHaveText('טיוטה');
+  await expect(page.locator('.card')).toContainText('20:00');
+  await page.getByRole('button', { name: 'פרסום המשחק' }).click();
+  await expect(page.locator('.card .pill')).toContainText('פורסם');
+  await page.getByLabel('שם', { exact: true }).fill('<b>נוספה</b>');
+  await page.getByRole('button', { name: 'הוספה' }).click();
+  await expect(page.locator('.roster')).toContainText('<b>נוספה</b>');
+  await page.getByRole('button', { name: 'הגיעה: <b>נוספה</b>', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'הגיעה: <b>נוספה</b>', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.screenshot({ path: `test-results/game-${info.project.name}.png`, fullPage: true });
+  await page.getByRole('button', { name: 'שכפול לשבוע הבא' }).click();
+  await expect(page.getByLabel('תאריך ושעה')).toHaveValue('2030-01-13T20:00');
+  await page.getByRole('button', { name: 'חזרה' }).click();
+  await page.locator('.people button').filter({ hasText: title }).click();
+  await page.getByRole('button', { name: 'ביטול המשחק' }).click();
+  await expect(page.locator('.card .pill')).toHaveText('בוטל');
 });

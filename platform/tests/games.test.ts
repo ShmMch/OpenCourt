@@ -1,0 +1,182 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { reserveFixed } from '../src/registrations';
+import { addUser, caller, makeEnv } from './helpers';
+
+let t: Awaited<ReturnType<typeof makeEnv>>, call: ReturnType<typeof caller>;
+beforeEach(async () => { t = await makeEnv(); call = caller(t.env); });
+afterEach(() => t.dispose());
+const json = async (r: Response | Promise<Response>) => (await r).json() as Promise<any>;
+const hours = (h: number) => new Date(Date.now() + h * 3600e3);
+const local = (d: Date) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Jerusalem', dateStyle: 'short', timeStyle: 'short' }).format(d).replace(' ', 'T');
+const body = (h = 20, over = {}) => ({
+  title: 'משחק בדיקה', place: 'אולם', mapUrl: '', startsAt: local(hours(h)), minutes: 90, capacity: 12, minPlayers: 8, fixedQuota: 8, price: 15,
+  flexHours: 48, openHours: 24, freeCancelHours: 24, closeMinutes: 30, autoPromote: true, ...over
+});
+const guest = (name: string, key: string) => ({ action: 'signup', key, name, phone: '050-0000000', consent: true, website: '' });
+const exec = (b: unknown) => call(null, 'POST', '/api/games/exec', b);
+async function published(admin: string, h = 20, over = {}) {
+  const { id } = await json(call(admin, 'POST', '/api/admin/events', body(h, over)));
+  expect((await call(admin, 'POST', `/api/admin/events/${id}/state`, { state: 'published' })).status).toBe(200);
+  return id as string;
+}
+
+describe('who may do what', () => {
+  const ROUTES: [string, string, unknown, string[]][] = [
+    ['GET', '/api/admin/events', undefined, ['moderator', 'admin', 'super']],
+    ['GET', '/api/admin/events/:e', undefined, ['moderator', 'admin', 'super']],
+    ['POST', '/api/admin/registrations/:r/mark', { attendance: 'present' }, ['moderator', 'admin', 'super']],
+    ['POST', '/api/admin/registrations/:r/mark', { paid: true }, ['admin', 'super']],
+    ['GET', '/api/admin/events/:e/people.csv', undefined, ['admin', 'super']],
+    ['POST', '/api/admin/events', body(), ['admin', 'super']],
+    ['PATCH', '/api/admin/events/:e', body(21), ['admin', 'super']],
+    ['POST', '/api/admin/events/:e/people', { name: 'נוספה', phone: '' }, ['admin', 'super']],
+    ['POST', '/api/admin/registrations/:w/promote', undefined, ['admin', 'super']],
+    ['POST', '/api/admin/registrations/:r/cancel', { returnEntry: false }, ['admin', 'super']],
+    ['POST', '/api/admin/events/:e/state', { state: 'cancelled' }, ['admin', 'super']],
+    ['GET', '/api/admin/users/:u/passes', undefined, ['admin', 'super']],
+    ['POST', '/api/admin/users/:u/passes', { kind: 'flex', paid: true }, ['admin', 'super']],
+    ['POST', '/api/admin/passes/:p', { action: 'freeze' }, ['admin', 'super']]
+  ];
+  it.each(['member', 'moderator', 'admin', 'super', 'pending admin', 'nobody'])('%s', async role => {
+    const boss = await addUser(t.db, 'super'), other = await addUser(t.db, 'member');
+    const actor = role === 'nobody' ? null : await addUser(t.db, (role.split(' ').pop()) as any, role.startsWith('pending') ? 'pending' : 'active');
+    for (const [method, url, b, allowed] of ROUTES) {
+      const e = await published(boss.cookie, 20, { capacity: 2, minPlayers: 2, fixedQuota: 0, autoPromote: false });
+      for (const n of ['אחת', 'שתיים', 'שלוש']) await exec(guest(n, e));
+      const ppl = (await json(call(boss.cookie, 'GET', '/api/admin/events/' + e))).people;
+      if (url.includes(':w')) await call(boss.cookie, 'POST', `/api/admin/registrations/${ppl[1].id}/cancel`, { returnEntry: false });
+      const p = (await json(call(boss.cookie, 'POST', `/api/admin/users/${other.id}/passes`, { kind: 'flex', paid: false }))).id;
+      const path = url.replace(':e', e).replace(':r', ppl[0].id).replace(':w', ppl[2].id).replace(':u', other.id).replace(':p', p);
+      const r = await call(actor?.cookie ?? null, method, path, method === 'PATCH' ? { ...b as object, capacity: 2, minPlayers: 2, fixedQuota: 0 } : b);
+      expect(r.status, `${method} ${url} ${JSON.stringify(b)}`).toBe(role === 'nobody' ? 401 : allowed.includes(role) ? 200 : 403);
+    }
+  }, 60_000);
+  it('a moderator sees names but no phone numbers', async () => {
+    const a = await addUser(t.db, 'admin'), m = await addUser(t.db, 'moderator'), e = await published(a.cookie);
+    await exec(guest('שחקנית', e));
+    const seen = await json(call(m.cookie, 'GET', '/api/admin/events/' + e));
+    expect(seen.people[0].name).toBe('שחקנית');
+    expect(JSON.stringify(seen)).not.toContain('0500000000');
+    expect((await json(call(a.cookie, 'GET', '/api/admin/events/' + e))).people[0].phone).toBe('0500000000');
+  });
+  it('the exported list keeps formulas harmless', async () => {
+    const a = await addUser(t.db, 'admin'), e = await published(a.cookie);
+    await exec(guest('=HYPERLINK("x")', e));
+    expect(await (await call(a.cookie, 'GET', `/api/admin/events/${e}/people.csv`)).text()).toContain('"\'=HYPERLINK(""x"")"');
+  });
+});
+
+describe('guests on the home page', () => {
+  it('sign up, see their place, cancel; the answer never contains names or phones', async () => {
+    const a = await addUser(t.db, 'admin'), e = await published(a.cookie);
+    const s = await json(exec(guest('שחקנית', e)));
+    expect(s).toMatchObject({ ok: true, key: e, mine: 1, count: 1, waiting: 0 });
+    const text = await (await exec({ action: 'status', tokens: [s.token, 'other'] })).text(), st = JSON.parse(text);
+    expect(st).toMatchObject({ mineMap: { [s.token]: 1, other: null }, games: [{ key: e, count: 1, waiting: 0, max: 12, min: 8, cancelled: false, stage: null }] });
+    expect(text).not.toMatch(/שחקנית|0500000000/);
+    expect(JSON.stringify((await t.db.prepare('SELECT * FROM registrations').all()).results)).not.toContain(s.token);
+    expect(await json(exec({ action: 'cancel', token: 'other' }))).toMatchObject({ ok: false });
+    expect(await json(exec({ action: 'cancel', token: s.token }))).toEqual({ ok: true, count: 0, waiting: 0 });
+    expect(await json(exec({ action: 'cancel', token: s.token }))).toMatchObject({ ok: false });
+  });
+  it('drafts are hidden, a cancelled game says so, and the pass window is announced', async () => {
+    const a = await addUser(t.db, 'admin');
+    await call(a.cookie, 'POST', '/api/admin/events', body());
+    const e = await published(a.cookie, 40), x = await published(a.cookie, 45);
+    await call(a.cookie, 'POST', `/api/admin/events/${x}/state`, { state: 'cancelled' });
+    const st = await json(exec({ action: 'status', tokens: [] }));
+    expect(st.games.map((g: any) => [g.key, g.cancelled])).toEqual([[e, false], [x, true]]);
+    expect(st.games[0].stage).toContain('פתוח כעת לבעלות מנוי');
+    expect(await json(exec(guest('מוקדמת', e)))).toEqual({ ok: false, message: 'ההרשמה עוד לא נפתחה.' });
+  });
+  it.each([['robot', { website: 'x' }], ['bad phone', { phone: '123' }], ['no phone', { phone: '' }], ['no name', { name: ' ' }], ['no consent', { consent: false }], ['unknown game', { key: 'x' }]])('refuses: %s', async (_, over) => {
+    const a = await addUser(t.db, 'admin'), e = await published(a.cookie);
+    expect((await json(exec({ ...guest('שחקנית', e), ...over }))).ok).toBe(false);
+    expect((await t.db.prepare('SELECT count(*) AS n FROM registrations').first<any>()).n).toBe(0);
+  });
+  it('refuses another site, falls back to demo games without a database, and does not exist in production without one', async () => {
+    expect((await call(null, 'POST', '/api/games/exec', { action: 'status', tokens: [] }, { origin: 'https://evil.example' })).status).toBe(403);
+    const status = { action: 'status', tokens: [] };
+    expect((await json(caller({ ...t.env, DB: undefined } as never)(null, 'POST', '/api/games/exec', status))).games).toHaveLength(3);
+    expect((await caller({ ...t.env, DB: undefined, APP_ENV: 'production' } as never)(null, 'POST', '/api/games/exec', status)).status).toBe(404);
+  });
+});
+
+describe('members and passes', () => {
+  it('pass → early entry → own games → late cancel uses the entry', async () => {
+    const a = await addUser(t.db, 'admin'), m = await addUser(t.db, 'member');
+    const early = await published(a.cookie, 40), soon = await published(a.cookie, 20);
+    expect((await json(call(m.cookie, 'POST', '/api/me/games/' + early, { consent: true }))).code).toBe('early');
+    expect((await call(a.cookie, 'POST', `/api/admin/users/${m.id}/passes`, { kind: 'flex', paid: true })).status).toBe(200);
+    expect((await call(m.cookie, 'POST', '/api/me/games/' + early, {})).status).toBe(400);
+    for (const g of [early, soon]) expect((await call(m.cookie, 'POST', '/api/me/games/' + g, { consent: true })).status).toBe(200);
+    let mine = await json(call(m.cookie, 'GET', '/api/me/games'));
+    expect(mine.passes[0]).toMatchObject({ balance: 6, entries: 8, price: 120, paid: true });
+    expect(mine.games.map((g: any) => g.mine)).toEqual([{ status: 'confirmed', track: 'flex', queue: null, freeCancel: false }, { status: 'confirmed', track: 'flex', queue: null, freeCancel: true }]);
+    for (const g of [early, soon]) expect((await call(m.cookie, 'DELETE', '/api/me/games/' + g)).status).toBe(200);
+    mine = await json(call(m.cookie, 'GET', '/api/me/games'));
+    expect(mine.passes[0].balance).toBe(7);
+  });
+  it('a new fixed member gets published games; the ninth is refused; freezing adds the lost time', async () => {
+    const a = await addUser(t.db, 'admin'), e = await published(a.cookie, 100), ids: string[] = [], people = [];
+    for (let i = 0; i < 9; i++) people.push(await addUser(t.db, 'member'));
+    for (const [i, p] of people.entries()) {
+      const r = await call(a.cookie, 'POST', `/api/admin/users/${p.id}/passes`, { kind: 'fixed', paid: false });
+      expect(r.status).toBe(i < 8 ? 200 : 409);
+      if (i < 8) ids.push((await json(r)).id);
+    }
+    expect((await json(call(a.cookie, 'GET', '/api/admin/events/' + e))).event.count).toBe(8);
+    const act = (b: object) => call(a.cookie, 'POST', '/api/admin/passes/' + ids[0], b);
+    const get = () => t.db.prepare('SELECT * FROM passes WHERE id = ?').bind(ids[0]).first<any>();
+    const before = await get();
+    expect((await act({ action: 'freeze' })).status).toBe(200);
+    expect((await act({ action: 'freeze' })).status).toBe(409);
+    await t.db.prepare('UPDATE passes SET frozen_at = ? WHERE id = ?').bind(hours(-240).toISOString(), ids[0]).run();
+    await act({ action: 'unfreeze' });
+    expect(Math.round((Date.parse((await get()).expires_at) - Date.parse(before.expires_at)) / 86400e3)).toBe(10);
+    expect((await act({ action: 'correct', delta: -16, note: 'טעות' })).status).toBe(409); // below zero
+    expect((await act({ action: 'correct', delta: 2 })).status).toBe(400); // a reason is required
+    expect((await act({ action: 'correct', delta: 2, note: 'פיצוי' })).status).toBe(200);
+    const h = await json(call(a.cookie, 'GET', `/api/admin/users/${people[0]!.id}/passes`));
+    expect(h.passes[0].balance).toBe(17);
+    expect(h.history.map((x: any) => x.reason).sort()).toEqual(['bought', 'corrected', 'used']);
+  });
+  it('a deleted account leaves its future place to the next in line and no personal details behind', async () => {
+    const a = await addUser(t.db, 'admin'), m = await addUser(t.db, 'member', 'active', { name: 'שם פרטי' });
+    const e = await published(a.cookie, 20, { capacity: 2, minPlayers: 2, fixedQuota: 0 });
+    await call(m.cookie, 'POST', '/api/me/games/' + e, { consent: true });
+    await exec(guest('אחת', e)); await exec(guest('שתיים', e));
+    expect((await call(m.cookie, 'DELETE', '/api/me')).status).toBe(200);
+    const { results } = await t.db.prepare('SELECT name, phone, status, user_id FROM registrations ORDER BY seq').all<any>();
+    expect(results[0]).toEqual({ name: 'חשבון שנמחק', phone: null, status: 'cancelled', user_id: null });
+    expect(results.slice(1).map(r => r.status)).toEqual(['confirmed', 'confirmed']);
+  });
+});
+
+describe('editing games', () => {
+  it.each([['no title', { title: '' }], ['bad time', { startsAt: '2027-02-31T20:00' }], ['script link', { mapUrl: 'javascript:alert(1)' }], ['more fixed places than places', { capacity: 5, minPlayers: 5 }],
+    ['opens after it closes', { openHours: 1, closeMinutes: 90 }], ['passes later than everyone', { flexHours: 12 }]])('refuses: %s', async (_, over) => {
+    const a = await addUser(t.db, 'admin');
+    expect((await call(a.cookie, 'POST', '/api/admin/events', body(20, over))).status).toBe(400);
+  });
+  it('cannot shrink below the players or hide a game with players', async () => {
+    const a = await addUser(t.db, 'admin'), e = await published(a.cookie);
+    for (const n of ['אחת', 'שתיים', 'שלוש']) await exec(guest(n, e));
+    expect((await call(a.cookie, 'PATCH', '/api/admin/events/' + e, body(20, { capacity: 2, minPlayers: 2, fixedQuota: 0 }))).status).toBe(409);
+    expect((await call(a.cookie, 'POST', `/api/admin/events/${e}/state`, { state: 'draft' })).status).toBe(409);
+    expect((await call(a.cookie, 'POST', `/api/admin/events/${e}/state`, { state: 'cancelled' })).status).toBe(200);
+    expect((await call(a.cookie, 'POST', `/api/admin/events/${e}/state`, { state: 'published' })).status).toBe(409);
+    await reserveFixed(t.db, e, new Date().toISOString());
+    expect((await json(call(a.cookie, 'GET', '/api/admin/audit'))).entries.map((x: any) => x.action)).toEqual(['event.cancelled', 'event.published', 'event.created']);
+  });
+});
+
+it('sign-ups, checking the games and administration are limited separately', async () => {
+  const keys: string[] = [], limiter = { limit: async ({ key }: { key: string }) => { keys.push(key); return { success: !key.startsWith('signup:') }; } };
+  const limited = caller({ ...t.env, AUTH_LIMITER: limiter, API_LIMITER: limiter } as never);
+  expect((await limited(null, 'POST', '/api/games/exec', { action: 'status', tokens: [] })).status).toBe(200);
+  const r = await limited(null, 'POST', '/api/games/exec', guest('שחקנית', 'x'));
+  expect(r.status).toBe(429);
+  expect((await r.json() as any).message).toContain('יותר מדי בקשות');
+  expect(keys).toEqual(['games:unknown', 'games:unknown', 'signup:unknown']);
+});
