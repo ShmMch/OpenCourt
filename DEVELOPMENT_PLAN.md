@@ -46,11 +46,12 @@ Security review, accessibility check, backup and restore rehearsal, cut-over pla
 
 ## Decisions needed from the owner before the tracks in Phase 3
 
-1. Prices of the 16-game and 8-game tracks.
-2. Exact validity periods.
-3. How many of the 12 places can be reserved for the fixed track.
-4. How players under 18, who cannot open an account for now, buy a pass.
-5. Whether a pass holder who moves up from the waiting list within 24 hours can still decline free of charge.
+Decided: 15 ILS per game in every track, so 240 ILS for 16 games and 120 ILS for 8 entries.
+
+1. Exact validity periods.
+2. How many of the 12 places can be reserved for the fixed track.
+3. How players under 18, who cannot open an account for now, buy a pass.
+4. Whether a pass holder who moves up from the waiting list within 24 hours can still decline free of charge.
 
 ## Decisions made for Phase 2 (25 December 2026)
 
