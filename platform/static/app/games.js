@@ -1,3 +1,4 @@
+import { composer } from './messages.js';
 import { api, button, busy, el, field, gameTime, phoneText, toLocal, TRACK } from './ui.js';
 
 const PHASE = {
@@ -120,6 +121,8 @@ export function gamesTab(view, me) {
         live && !r.people.some(p => p.status !== 'cancelled') && button('החזרה לטיוטה', () => state('draft')),
         live && button('ביטול המשחק', () => { if (confirm('לבטל את המשחק? כל הכניסות יוחזרו לבעלות המנויים. אי אפשר להחזיר משחק שבוטל.')) return state('cancelled'); }, 'linkish danger')));
     for (const part of [section(over ? 'שחקניות ונוכחות' : 'רשומות', people('confirmed')), section('רשימת המתנה', people('waiting'))]) if (part) card.append(...part);
+    if (me.permissions.includes('messages.send') && e.phase !== 'draft' && r.people.some(p => p.status !== 'cancelled'))
+      card.append(el('h2', {}, 'הודעה לנרשמות'), composer({ audience: 'event', targetId: id, label: 'לרשומות ולממתינות שיש להן חשבון' }));
     if (manage && live) {
       const name = el('input', { maxLength: 60 }), phone = el('input', { type: 'tel', dir: 'ltr', maxLength: 20 });
       card.append(el('h2', {}, 'הוספת שחקנית'), el('p', { class: 'muted' }, 'גם לפני פתיחת הרישום. אם אין מקום, היא תיכנס לרשימת ההמתנה.'),

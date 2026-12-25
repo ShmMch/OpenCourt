@@ -30,7 +30,7 @@ Event management, registration, waiting list, participation tracks (fixed 16, fl
 **Accepted when:** 50 simultaneous sign-ups for 12 places give exactly 12 confirmed and 38 waiting in a fair order; sign-ups outside the window of each track are refused; an entry is never used twice for one game; cancelling 24 hours and one minute before returns it and one minute later does not; exported cells cannot run as spreadsheet formulas; the dry-run import report is approved.
 
 ## Phase 4: Management messages and notifications
-One-way messages from the management to everyone or to one member, inbox, unread counts, history, status-change notices, reminders, optional email.
+One-way messages from the management to everyone or to one member, inbox, unread counts, history, status-change notices. Reminders, email and preferences wait for the domain.
 
 **Accepted when:** running any job twice sends one notification, preferences are respected, only administrators can send, and a member cannot read a message addressed to someone else.
 

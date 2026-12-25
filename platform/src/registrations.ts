@@ -27,6 +27,18 @@ const NOBODY_WAITING = "NOT EXISTS (SELECT 1 FROM registrations WHERE event_id =
 const VALID_PASS = "p.status = 'active' AND p.starts_at <= e.starts_at AND p.expires_at >= e.starts_at";
 const NEW_ID = 'lower(hex(randomblob(16)))';
 
+/** Tell members what happened to their place. The key allows one notice per registration, however often this runs. */
+const notify = (db: Db, eventId: string, now: string, kind: 'promoted' | 'event_cancelled' | 'event_changed') => {
+  const [where, key] = {
+    promoted: ["r.status = 'confirmed' AND r.promoted_at = ?2", "'promoted:' || r.id"],
+    event_cancelled: ["r.status <> 'cancelled' AND e.state = 'cancelled'", "'event_cancelled:' || r.id"],
+    event_changed: ["r.status <> 'cancelled' AND e.state = 'published' AND e.ends_at > ?2", "'event_changed:' || r.id || ':' || ?2"]
+  }[kind];
+  return db.prepare(`INSERT INTO notifications (user_id, kind, event_id, dedupe_key, created_at) SELECT r.user_id, '${kind}', e.id, ${key}, ?2
+    FROM registrations r JOIN events e ON e.id = r.event_id WHERE r.event_id = ?1 AND r.user_id IS NOT NULL AND ${where} ON CONFLICT DO NOTHING`).bind(eventId, now);
+};
+export const notifyChanged = (db: Db, eventId: string, now: string) => notify(db, eventId, now, 'event_changed').run();
+
 /** Fill free places from the queue, then take one entry for every confirmed place held by a pass. */
 function settle(db: Db, eventId: string, now: string) {
   return [
@@ -34,7 +46,7 @@ function settle(db: Db, eventId: string, now: string) {
         SELECT seq FROM registrations WHERE event_id = ?1 AND status = 'waiting' ORDER BY seq
         LIMIT max(0, (SELECT capacity FROM events WHERE id = ?1) - (SELECT count(*) FROM registrations WHERE event_id = ?1 AND status = 'confirmed')))
       AND EXISTS (SELECT 1 FROM events WHERE id = ?1 AND state = 'published' AND auto_promote = 1 AND closes_at > ?2)`).bind(eventId, now),
-    ...takeEntries(db, eventId, now)
+    ...takeEntries(db, eventId, now), notify(db, eventId, now, 'promoted')
   ];
 }
 function takeEntries(db: Db, eventId: string, now: string) {
@@ -105,7 +117,7 @@ export async function promote(db: Db, registrationId: string, eventId: string, n
     db.prepare(`UPDATE registrations SET status = 'confirmed', promoted_at = ?2 WHERE id = ?1 AND status = 'waiting'
       AND EXISTS (SELECT 1 FROM events e WHERE e.id = registrations.event_id AND e.state = 'published' AND e.ends_at > ?2 AND ${CONFIRMED} < e.capacity)`)
       .bind(registrationId, now),
-    ...takeEntries(db, eventId, now)
+    ...takeEntries(db, eventId, now), notify(db, eventId, now, 'promoted')
   ]);
   return update!.meta.changes >= 1;
 }
@@ -133,7 +145,8 @@ export async function cancelEvent(db: Db, eventId: string, now: string): Promise
     db.prepare(`INSERT INTO pass_entries (id, pass_id, registration_id, delta, reason, created_at)
       SELECT ${NEW_ID}, u.pass_id, r.id, 1, 'returned', ?2 FROM registrations r JOIN events e ON e.id = r.event_id AND e.state = 'cancelled'
         JOIN pass_entries u ON u.registration_id = r.id AND u.reason = 'used'
-      WHERE r.event_id = ?1 ON CONFLICT DO NOTHING`).bind(eventId, now)
+      WHERE r.event_id = ?1 ON CONFLICT DO NOTHING`).bind(eventId, now),
+    notify(db, eventId, now, 'event_cancelled')
   ]);
   return update!.meta.changes >= 1;
 }

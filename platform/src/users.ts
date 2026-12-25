@@ -45,9 +45,11 @@ export async function deleteOwnAccount(db: D1Database, userId: string): Promise<
     db.prepare(`INSERT INTO audit_logs (actor_id, action, target_id) SELECT id, 'user.deleted', id FROM users WHERE id = ? AND ${NOT_LAST_SUPER}`).bind(userId),
     // The games keep their numbers, without her details.
     db.prepare(`UPDATE registrations SET name = 'חשבון שנמחק', phone = NULL WHERE user_id = (SELECT id FROM users WHERE id = ? AND ${NOT_LAST_SUPER})`).bind(userId),
+    // Before the user row goes, so the guard still sees her.
+    db.prepare(`DELETE FROM announcements WHERE audience = 'user' AND target_id = (SELECT id FROM users WHERE id = ? AND ${NOT_LAST_SUPER})`).bind(userId),
     db.prepare(`DELETE FROM users WHERE id = ? AND ${NOT_LAST_SUPER}`).bind(userId)
   ]);
-  return res[2]!.meta.changes >= 1; // cascaded rows may be counted too
+  return res[3]!.meta.changes >= 1; // cascaded rows may be counted too
 }
 
 /** The configured owner becomes super administrator, once, and only while there is none. */

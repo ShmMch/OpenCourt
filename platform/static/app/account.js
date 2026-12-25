@@ -1,4 +1,4 @@
-import { api, busy, button, day, el, field, gameTime, PASS, PASS_STATE, phoneText, pill, ROLE, TRACK } from './ui.js';
+import { api, busy, button, day, el, field, gameTime, PASS, PASS_STATE, phoneText, pill, ROLE, TRACK, when } from './ui.js';
 
 const main = document.getElementById('main');
 const show = (...nodes) => main.replaceChildren(...nodes);
@@ -62,6 +62,24 @@ function accountActions(user) {
 }
 
 const games = el('div', { class: 'app-main' });
+const messages = el('div', { class: 'app-main' });
+const NOTICE = {
+  promoted: g => `התפנה מקום ונכנסת מרשימת ההמתנה: ${g.title}, ${gameTime(g.startsAt)}. לא מתאים? אפשר לבטל כאן למטה.`,
+  event_cancelled: g => `המשחק בוטל: ${g.title}, ${gameTime(g.startsAt)}.`,
+  event_changed: g => `פרטי המשחק השתנו: ${g.title}, ${[gameTime(g.startsAt), g.place].filter(Boolean).join(', ')}.`
+};
+async function loadMessages() {
+  const r = await api('GET', '/api/me/messages');
+  if (!r.ok || !r.messages.length) return;
+  const fresh = r.messages.filter(m => m.isNew).length;
+  const item = m => el('li', { class: m.isNew ? 'is-new' : '' }, m.isNew && el('span', { class: 'pill pending' }, 'חדש'),
+    el('p', { class: 'pre' }, m.kind === 'message' ? m.body : m.game ? NOTICE[m.kind](m.game) : ''), el('time', {}, [when(m.createdAt), m.kind === 'message' && m.game?.title].filter(Boolean).join(' · ')));
+  const older = r.messages.slice(Math.max(5, fresh));
+  messages.replaceChildren(card(fresh === 1 ? 'הודעות (אחת חדשה)' : fresh ? `הודעות (${fresh} חדשות)` : 'הודעות', el('ul', { class: 'log' }, ...r.messages.slice(0, Math.max(5, fresh)).map(item)),
+    older.length > 0 && el('details', {}, el('summary', {}, 'הודעות קודמות'), el('ul', { class: 'log' }, ...older.map(item)))));
+  if (fresh) await api('POST', '/api/me/messages/read', { upTo: r.messages[0].id });
+}
+
 const HISTORY = { confirmed: 'השתתפת', cancelled: 'ביטלת', waiting: 'היית בהמתנה', event_cancelled: 'המשחק בוטל' };
 const DECLARATION = 'אני מצהירה שמצבי הבריאותי תקין ומאפשר פעילות ספורטיבית, ושההשתתפות במשחק היא באחריותי.';
 
@@ -107,7 +125,8 @@ function render(user) {
   }[user.status];
   show(card(`שלום, ${user.name}`, el('div', {}, pill(user.status)), el('p', {}, text),
     el('div', { class: 'row' }, toGames(), user.permissions.includes('users.view') && el('a', { class: 'btn btn-solid', href: '/admin' }, 'לאזור הניהול'))),
-  games, profile(user, false), accountActions(user));
+  messages, games, profile(user, false), accountActions(user));
+  loadMessages();
   if (user.status !== 'rejected') loadGames();
 }
 

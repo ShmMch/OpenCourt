@@ -1,4 +1,5 @@
 import { gamesTab } from './games.js';
+import { AUDIENCE, composer, messagesTab } from './messages.js';
 import { api, busy, button, day, el, field, gameTime, PASS, PASS_STATE, phoneText, pill, ROLE, STATUS, when } from './ui.js';
 
 const main = document.getElementById('main');
@@ -10,7 +11,7 @@ const ACTION = {
   'user.edited': 'עריכת פרטים', 'user.status': 'שינוי סטטוס', 'user.role': 'שינוי תפקיד', 'user.note_added': 'הערה חדשה',
   'user.deleted': 'מחיקת חשבון עצמית', 'users.exported': 'ייצוא רשימת חברות', 'admin.bootstrapped': 'מינוי מנהלת־העל הראשונה',
   'event.created': 'משחק חדש', 'event.edited': 'עריכת משחק', 'event.published': 'פרסום משחק', 'event.cancelled': 'ביטול משחק', 'event.draft': 'החזרת משחק לטיוטה', 'event.auto_published': 'פרסום אוטומטי', 'event.deleted': 'מחיקת טיוטה',
-  'interest.exported': 'ייצוא מתעניינות בכדורגל', 'interest.removed': 'הסרת מתעניינת בכדורגל', 'event.exported': 'ייצוא רשימת שחקניות', 'registration.added': 'הוספת שחקנית', 'registration.cancelled': 'הסרת שחקנית', 'registration.promoted': 'הכנסה מרשימת ההמתנה',
+  'message.sent': 'הודעה נשלחה', 'message.withdrawn': 'הודעה הוסרה', 'interest.exported': 'ייצוא מתעניינות בכדורגל', 'interest.removed': 'הסרת מתעניינת בכדורגל', 'event.exported': 'ייצוא רשימת שחקניות', 'registration.added': 'הוספת שחקנית', 'registration.cancelled': 'הסרת שחקנית', 'registration.promoted': 'הכנסה מרשימת ההמתנה',
   'pass.created': 'מנוי חדש', 'pass.freeze': 'הקפאת מנוי', 'pass.unfreeze': 'ביטול הקפאה', 'pass.end': 'סיום מנוי', 'pass.paid': 'עדכון תשלום', 'pass.correct': 'תיקון כניסות'
 };
 
@@ -87,6 +88,8 @@ async function open(id) {
     box.append(el('h2', {}, 'הערות'), el('ul', { class: 'log' }, ...r.notes.map(n => el('li', {}, n.body, el('time', {}, `${when(n.createdAt)} · ${n.author ?? 'חשבון שנמחק'}`)))),
       field('הערה חדשה (רק מנהלות רואות)', text), el('div', { class: 'row' }, b));
   }
+  if (me.permissions.includes('messages.send') && u.status !== 'suspended') box.append(el('h2', {}, 'הודעה אישית'),
+    composer({ audience: 'user', targetId: u.id, label: 'היא תראה אותה בעמוד החשבון שלה' }));
   if (me.permissions.includes('passes.manage')) {
     const p = await api('GET', url + '/passes');
     if (p.ok) box.append(...passes(p, u, id, msg));
@@ -157,6 +160,7 @@ function describe(e) {
   if (e.action === 'user.status') return `${STATUS[d.from]} ← ${STATUS[d.to]}`;
   if (e.action === 'user.role') return `${ROLE[d.from]} ← ${ROLE[d.to]}`;
   if (e.action === 'users.exported' || e.action === 'interest.exported') return `${d.rows} שורות`;
+  if (e.action.startsWith('message.') && !e.target) return AUDIENCE[d.audience];
   if (e.startsAt) return gameTime(e.startsAt);
   if (e.action === 'event.deleted') return `${d.title}, ${gameTime(d.startsAt)}`;
   if (e.action === 'pass.correct') return `${d.delta > 0 ? '+' : ''}${d.delta}`;
@@ -175,7 +179,7 @@ const view = el('div', { class: 'app-main', role: 'tabpanel', id: 'panel' });
 const r = await api('GET', '/api/me');
 if (r.ok && r.user.permissions.includes('users.view')) {
   me = r.user;
-  const tabs = [me.permissions.includes('events.view') && ['משחקים', v => gamesTab(v, me)], ['חברות', membersView], me.permissions.includes('users.contact') && ['כדורגל', interestView], me.permissions.includes('audit.view') && ['יומן פעולות', v => auditView(v)]].filter(Boolean).map(([label, fn]) =>
+  const tabs = [me.permissions.includes('events.view') && ['משחקים', v => gamesTab(v, me)], ['חברות', membersView], me.permissions.includes('messages.send') && ['הודעות', v => messagesTab(v)], me.permissions.includes('users.contact') && ['כדורגל', interestView], me.permissions.includes('audit.view') && ['יומן פעולות', v => auditView(v)]].filter(Boolean).map(([label, fn]) =>
     el('button', { class: 'tab', type: 'button', role: 'tab', 'aria-controls': 'panel', on: { click: e => pick(e.currentTarget, fn) } }, label));
   const pick = (b, fn) => { tabs.forEach(t => t.setAttribute('aria-selected', String(t === b)));
     const page = el('div', { class: 'app-main' }); // a slow answer for the previous tab lands in its own, detached page

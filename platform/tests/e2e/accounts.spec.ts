@@ -160,3 +160,39 @@ test('administrator creates a weekly game and deletes one week', async ({ page }
   await page.getByRole('button', { name: 'מחיקת הטיוטה' }).click();
   await expect(mine).toHaveCount(2);
 });
+
+test('management messages: home page notice and a personal message', async ({ browser }, info) => {
+  const p = info.project.name, use = info.project.use as object;
+  const admin = await (await browser.newContext(use)).newPage(), member = await (await browser.newContext(use)).newPage();
+  for (const x of [admin, member]) { await x.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, contentType: 'text/css', body: '' })); x.on('dialog', d => d.accept()); }
+  await as(admin, p, 'super'); await as(member, p, 'member');
+  await admin.goto('/admin');
+  await admin.getByRole('tab', { name: 'הודעות' }).click();
+  await admin.getByLabel('ההודעה').fill(`<b>עבר</b> ל־20:30 ${p}`);
+  await admin.getByRole('button', { name: 'פרסום בדף הבית' }).click();
+  await expect(admin.locator('.compose .msg')).toContainText('עד מתי');
+  await admin.getByLabel('להציג עד').fill('2032-01-01T20:00');
+  await admin.getByRole('button', { name: 'פרסום בדף הבית' }).click();
+  await expect(admin.getByRole('link', { name: 'שיתוף בוואטסאפ' })).toHaveAttribute('href', /^https:\/\/wa\.me\/\?text=/);
+  await admin.screenshot({ path: `test-results/messages-${p}.png`, fullPage: true });
+  await member.goto('/');
+  await expect(member.locator('#notices')).toContainText(`<b>עבר</b> ל־20:30 ${p}`);
+  await member.screenshot({ path: `test-results/notice-${p}.png` });
+  await admin.locator('.log li').filter({ hasText: p }).first().getByRole('button', { name: 'הסרה' }).click();
+  await expect(admin.locator('.log li').filter({ hasText: p }).first()).toContainText('הוסרה');
+
+  await admin.getByRole('tab', { name: 'חברות' }).click();
+  await admin.getByLabel('חיפוש לפי שם, אימייל או טלפון').fill(`חברה ${p}`);
+  await expect(admin.locator('.people li')).toHaveCount(1);
+  await admin.locator('.people button').click();
+  await admin.getByLabel('היא תראה אותה בעמוד החשבון שלה').fill('שלום לך');
+  await admin.locator('dialog').getByRole('button', { name: 'שליחה' }).click();
+  await expect(admin.locator('dialog')).toContainText('נשלחה לחברה אחת');
+  await member.goto('/account');
+  await expect(member.locator('.is-new')).toContainText('שלום לך');
+  await member.screenshot({ path: `test-results/inbox-${p}.png` });
+  await member.waitForLoadState('networkidle');
+  await member.reload();
+  await expect(member.locator('#main')).toContainText('שלום לך');
+  await expect(member.locator('.is-new')).toHaveCount(0);
+});

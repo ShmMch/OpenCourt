@@ -8,10 +8,10 @@ export type Permission =
   | 'users.contact'  // email and phone
   | 'users.edit' | 'users.suspend' | 'users.role' | 'users.notes' | 'users.export'
   | 'audit.view'
-  | 'events.view' | 'events.attendance' | 'events.manage' | 'passes.manage';
+  | 'events.view' | 'events.attendance' | 'events.manage' | 'passes.manage' | 'messages.send';
 
 const MODERATOR: Permission[] = ['users.view', 'users.review', 'events.view', 'events.attendance'];
-const ADMIN: Permission[] = [...MODERATOR, 'users.contact', 'users.edit', 'users.suspend', 'users.role', 'users.notes', 'users.export', 'audit.view', 'events.manage', 'passes.manage'];
+const ADMIN: Permission[] = [...MODERATOR, 'users.contact', 'users.edit', 'users.suspend', 'users.role', 'users.notes', 'users.export', 'audit.view', 'events.manage', 'passes.manage', 'messages.send'];
 const GRANTS: Record<Role, Permission[]> = { member: [], moderator: MODERATOR, admin: ADMIN, super: ADMIN };
 
 type Actor = { id: string; role: Role; status: Status };

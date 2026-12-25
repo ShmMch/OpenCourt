@@ -4,22 +4,24 @@ Read this first in a new session, then ARCHITECTURE.md and DEVELOPMENT_PLAN.md.
 
 ## Now
 - Phases 1 to 3 are merged and run on staging: https://opencourt-staging.opencourt-il.workers.dev . The owner signed in with Google and is super administrator. The Google Sheets import tool is not built; it needs the Apps Script source.
-- The branch `platform/weekly-games` adds weekly games (each published by the nightly job a week before) and a football card that measures demand.
+- Weekly games and the football interest card are merged too.
+- Phase 4 is on the branch `platform/messages`: one-way management messages (home page notice, all members, one member, members of a game) and automatic notices for promotion, a changed time or place, and a cancelled game.
+- Not in Phase 4: reminders, email and preferences. Email needs the domain first, and a reminder that waits inside the account page helps little.
 - The football card is hidden on the live site, because only our own server can count. There are no football games yet.
 - The live site still uses Google Sheets. Phase 3 adds code paths to `js/app.js` that run only against our own server.
 - Planned domain: `opencourt.co.il`, bought by the owner from an Israeli registrar. Not bought yet.
 
 ## Release order for this branch (each step needs approval)
-1. Apply `0003_weekly_games.sql` and `0004_interest.sql` to the staging database.
-2. Merge. Staging updates itself; the live site gets the hidden card, with no visible change.
+1. Apply `0005_messages.sql` to the staging database.
+2. Merge. Staging updates itself. The live site gets a hidden notice area, with no visible change.
 
 ## Tests run (25 December 2026)
 
 | Suite | Result |
 |---|---|
 | Type check | pass |
-| Unit, API and database (Vitest, local D1) | 168 of 168 |
-| Browser (Playwright, Chromium, desktop and 360 px) | 38 of 38 |
+| Unit, API and database (Vitest, local D1) | 180 of 180 |
+| Browser (Playwright, Chromium, desktop and 360 px) | 40 of 40 |
 | `wrangler deploy --dry-run`, staging and production | pass |
 
 Five rules were broken on purpose (13th player, queue jump, late return of an entry, pass window, a moderator promoting). Tests failed each time, as they should.
@@ -39,7 +41,7 @@ Five rules were broken on purpose (13th player, queue jump, late return of an en
 3. Before launch: Turnstile (needs a Cloudflare widget), and how long to keep names and phones of past games.
 
 ## Next
-Import tool when the source arrives, then Phase 4: management messages and notifications.
+Import tool when the source arrives, then Phase 5: content editing and reports.
 
 ## Things to know
 - `build.mjs` stops with a clear message if the sign-up URL or its check in `js/app.js` changes, or if a page uses an inline handler such as `onclick`. Fix the cause; do not remove the check.
