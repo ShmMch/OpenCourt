@@ -58,7 +58,7 @@ Browser ── static files ──────────────► Worker
 | 7 | Hono and Zod; plain SQL migrations and prepared statements instead of Drizzle | better-auth works directly with D1, and the important queries are single guarded statements that an ORM would only wrap |
 | 8 | Management messages are one-way; no chat between members, so no Durable Objects | Owner decision, 25 December 2026. Members already have WhatsApp and Google Chat groups |
 
-## 3. Planned database (D1)
+## 3. Database (D1)
 
 All times are UTC in the database and shown in `Asia/Jerusalem`. ✔ marks tables that exist (`platform/migrations/`).
 
@@ -67,10 +67,10 @@ All times are UTC in the database and shown in `Asia/Jerusalem`. ✔ marks table
 | `users` ✔ | email (unique), name, optional phone, `status` pending / active / rejected / suspended, `role`, time of age confirmation, `last_active_at`. Notification preferences come with Phase 4 |
 | `sessions`, `accounts`, `verifications` ✔ | Used by better-auth. Google tokens, IP addresses and browser names are not stored |
 | `user_notes` ✔ | Administrative notes, kept apart so member queries cannot return them |
-| `events` | title, place, start, end, capacity, minimum, price, flexible-pass and general opening times, close and cancel deadlines, waiting-list mode, `state` draft / published / cancelled |
-| `passes` | member, track (fixed 16 / flexible 8), entries bought, validity dates, `status` active / frozen / ended, payment record |
-| `pass_entries` | History of entries used, returned or corrected. The balance is the sum, so it can always be explained. One use per registration |
-| `registrations` | event, user, `status` confirmed / waiting / cancelled, queue sequence, attendance |
+| `events` ✔ | title, place, start, end, capacity, minimum, price, flexible-pass and general opening times, close and cancel deadlines, waiting-list mode, `state` draft / published / cancelled |
+| `passes` ✔ | member, track (fixed 16 / flexible 8), entries bought, validity dates, `status` active / frozen / ended, payment record |
+| `pass_entries` ✔ | History of entries used, returned or corrected. The balance is the sum, so it can always be explained. One use per registration |
+| `registrations` ✔ | event, user, `status` confirmed / waiting / cancelled, queue sequence, attendance |
 | `announcements`, `notifications` | Management messages: one `announcements` row, one `notifications` row per recipient with its read time. `notifications` has a unique `dedupe_key`, so a retried job cannot notify twice |
 | `attachments` | Phase 5, only if content editing needs files |
 | `content_pages`, `settings` | Editable content and rules |
@@ -98,17 +98,9 @@ Fixed-commitment places are created when a game is published. Flexible-pass hold
 
 The decision is made inside one SQL statement, not read first and written later:
 
-```sql
-INSERT INTO registrations (id, event_id, user_id, status, ...)
-SELECT ?1, e.id, ?2,
-  CASE WHEN (SELECT count(*) FROM registrations r
-             WHERE r.event_id = e.id AND r.status = 'confirmed') < e.capacity
-       THEN 'confirmed' ELSE 'waiting' END, ...
-FROM events e
-WHERE e.id = ?3 AND e.state = 'published' AND ?4 >= e.opens_at AND ?4 < e.closes_at;
-```
+See `register` in `platform/src/registrations.ts`.
 
-A partial unique index on `(event_id, user_id) WHERE status <> 'cancelled'` blocks duplicates. Cancelling and promoting the next person run in one D1 batch. Phase 3 must prove this with a concurrency test.
+A partial unique index on `(event_id, user_id) WHERE status <> 'cancelled'` blocks duplicates. Cancelling and promoting the next person run in one D1 batch. A test with 50 simultaneous sign-ups proves it.
 
 ## 4. Roles
 
