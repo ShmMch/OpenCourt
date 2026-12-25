@@ -6,6 +6,7 @@ import { demo } from './demo';
 import { accountsReady, type AccountsEnv, type Env } from './env';
 import { fail, limit, needAccounts, sameOrigin, type App } from './http';
 import { games } from './games';
+import { interest } from './interest';
 import { me } from './me';
 import { publishDue } from './registrations';
 import { cleanup } from './users';
@@ -31,6 +32,7 @@ app.use('/api/demo/*', async (c, next) => {
 });
 app.route('/api/demo', demo);
 app.route('/api/games', games);
+app.route('/api/interest', interest);
 
 // Only three of better-auth's routes are reachable. Its other endpoints are not exposed.
 const auth = async (c: Context<App>) => (await import('./auth')).getAuth(c.env as AccountsEnv, new URL(c.req.url).origin);

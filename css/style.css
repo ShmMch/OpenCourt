@@ -354,3 +354,17 @@ details p{padding:0 22px 20px;color:var(--ink-soft)}
 .g-date small{color:var(--brand)}
 .game-card{border-width:2px;box-shadow:0 6px 22px -14px rgba(143,29,99,.35)}
 .g-min{font-size:15px;font-weight:700;color:var(--brand);background:var(--pink-soft);border-radius:12px;padding:8px 12px}
+
+/* כדורגל: בדיקת ביקוש */
+.fb{margin-block:0 56px;display:grid;grid-template-columns:200px minmax(0,1fr);gap:28px;align-items:center;background:var(--orange-soft);border:3px solid var(--orange);border-radius:24px;padding:24px}
+.fb img{width:100%;height:auto}
+.fb-text{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.fb h2{font-size:clamp(26px,3vw,34px);font-weight:900;color:var(--brand)}
+.fb p{color:var(--ink-soft)}
+.fb .fb-count{font-weight:900;font-size:20px;color:var(--orange-ink)}
+.fb #fb-box{width:100%;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.fb .fb-yes{font-weight:700;color:var(--ink)}
+.fb-form{display:flex;flex-direction:column;gap:12px;width:100%;max-width:520px;position:relative}
+.fb-btns{display:flex;gap:10px;flex-wrap:wrap}
+.fb-trap{position:absolute;width:1px;height:1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);opacity:0;pointer-events:none}
+@media (max-width:640px){.fb{grid-template-columns:1fr;padding:20px;gap:16px}.fb img{width:140px;justify-self:center}}

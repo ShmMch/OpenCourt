@@ -29,6 +29,10 @@ Use **Security > Report a vulnerability** on GitHub if it is enabled (**Settings
 - Robots: a hidden field and a limit per address. Turnstile is still needed before launch.
 - Names and phones of guests have no automatic deletion yet. The owner must choose a period before launch.
 
+## Football interest list
+- Stores name, phone and date. The public sees only the number; administrators see the details.
+- Each person can remove herself with a token kept in her browser. The list should be deleted once it is no longer needed.
+
 ## Design for later phases
 - Turnstile on game sign-up.
 - Uploads: private storage, type and size limits, served through an authorised route as downloads.

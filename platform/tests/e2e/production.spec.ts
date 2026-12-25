@@ -16,6 +16,7 @@ test('production build talks to the sign-up service within its security policy',
   await page.goto('http://localhost:8788/');
   await expect(page.locator('.game-card h3')).toHaveText('משחק מדומה');
   expect(calls).toHaveLength(1); // the early request from the inline script is allowed and reused
+  await expect(page.locator('#football')).toBeHidden(); // no server of ours to count with yet
   expect(csp).toEqual([]);
   expect((await page.request.get('http://localhost:8788/api/demo/exec')).status()).toBe(404);
   expect((await page.request.get('http://localhost:8788/')).headers()['x-robots-tag']).toBeUndefined();

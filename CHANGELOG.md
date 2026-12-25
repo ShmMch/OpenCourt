@@ -2,6 +2,8 @@
 
 ## Unreleased
 ### Added
+- Weekly games: up to 26 at once, each published automatically a week before; drafts can be deleted
+- Football card on the home page that counts interested players, and a list for administrators (hidden on the live site)
 - Games in the administration area: create, publish, edit, copy, cancel, attendance, payment marks, player export
 - Registration and waiting list in our own database, with participation tracks and a history of every entry (staging only)
 - My games and my pass in `/account`; a page that explains the tracks
