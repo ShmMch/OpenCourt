@@ -14,13 +14,14 @@ Read this first in a new session, then ARCHITECTURE.md and DEVELOPMENT_PLAN.md.
 | Unit and API (Vitest) | 22 of 22 |
 | Browser (Playwright, Chromium, desktop and 360 px) | 14 of 14 |
 | `wrangler deploy --dry-run`, staging and production | pass |
+| The same checks on GitHub Actions (pull request 1) | pass |
 
 **Not tested:**
 - A real Cloudflare deployment (needs the owner's account)
 - The live Apps Script service (tests replace it with fake answers on purpose)
 - The Rubik web font (the environment blocks Google Fonts)
 - Safari and Firefox
-- The new GitHub Actions workflow, and the AI workflow end to end after its file filter changed (only the file list was checked)
+- The AI update workflow end to end after its file filter changed (only the file list was checked)
 
 ## Waiting for the owner
 1. Review and merge the Phase 1 pull request.
