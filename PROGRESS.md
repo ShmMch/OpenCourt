@@ -23,7 +23,7 @@ Read this first in a new session, then ARCHITECTURE.md and DEVELOPMENT_PLAN.md.
 - The new GitHub Actions workflow, and the AI workflow end to end after its file filter changed (only the file list was checked)
 
 ## Waiting for the owner
-1. Install the Claude GitHub App on the repository so the branch can be pushed.
+1. Review and merge the Phase 1 pull request.
 2. Connect staging: DEPLOYMENT.md, section 1.
 3. The four decisions at the end of DEVELOPMENT_PLAN.md.
 4. Before Phase 3: the Apps Script source, and the sheet's column names with **no personal data**.
