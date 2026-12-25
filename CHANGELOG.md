@@ -2,6 +2,8 @@
 
 ## Unreleased
 ### Added
+- One-way management messages: home page notice with an end time, all members, one member, members of a game; WhatsApp share button; withdrawal and read counts
+- Automatic notices in the account page: promoted from the waiting list, time or place changed, game cancelled
 - Weekly games: up to 26 at once, each published automatically a week before; drafts can be deleted
 - Football card on the home page that counts interested players, and a list for administrators (hidden on the live site)
 - Games in the administration area: create, publish, edit, copy, cancel, attendance, payment marks, player export

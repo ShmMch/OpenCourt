@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { fail, nameField, needAccounts, phoneField, readBody, requireUser, type App } from './http';
 import { passesOf } from './events-admin';
+import { myMessages } from './messages';
 import { REASONS, stage } from './games';
 import { permissionsOf } from './permissions';
 import { cancel, counts, positions, register, type Event, type Registration } from './registrations';
@@ -36,6 +37,8 @@ me.delete('/', async c => {
     return fail(c, 409, 'last_super', 'את מנהלת־העל היחידה. קודם צריך למנות עוד אחת.');
   return c.json({ ok: true });
 });
+
+me.route('/messages', myMessages);
 
 me.get('/games', async c => {
   const u = c.get('user'), db = c.env.DB!, now = new Date().toISOString();

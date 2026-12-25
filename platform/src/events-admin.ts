@@ -4,7 +4,7 @@ import { REASONS } from './games';
 import { allow, csv, fail, nameField, phoneField, readBody, type App } from './http';
 import { can } from './permissions';
 import {
-  cancel, cancelEvent, counts, FIXED_LIMIT, getEvent, getRegistration, promote, publishDue, register, reserveFixed, reserveUpcoming, settleEvent, type Event, type Registration
+  cancel, cancelEvent, counts, FIXED_LIMIT, getEvent, getRegistration, notifyChanged, promote, publishDue, register, reserveFixed, reserveUpcoming, settleEvent, type Event, type Registration
 } from './registrations';
 import { addMonths, addWeeks, hoursBefore, israelToUtc } from './time';
 import { getUser } from './users';
@@ -101,6 +101,7 @@ eventsAdmin.patch('/events/:id', allow('events.manage'), async c => {
     AND (SELECT count(*) FROM registrations WHERE event_id = events.id AND status = 'confirmed') <= ?`).bind(...Object.values(cols), now, hoursBefore(b.startsAt, PUBLISH_HOURS), e.id, b.capacity).run();
   if (!res.meta.changes) return fail(c, 409, 'conflict', 'כבר רשומות יותר שחקניות ממספר המקומות החדש.');
   await log(c, 'event.edited', e.id, { fields: Object.entries(cols).filter(([k, v]) => e[k as keyof Event] !== v).map(([k]) => k) }).run();
+  if (cols.starts_at !== e.starts_at || cols.place !== e.place) await notifyChanged(db, e.id, now);
   await settleEvent(db, e.id, now); // more places may let someone in
   return c.json({ ok: true });
 });

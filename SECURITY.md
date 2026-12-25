@@ -29,6 +29,12 @@ Use **Security > Report a vulnerability** on GitHub if it is enabled (**Settings
 - Robots: a hidden field and a limit per address. Turnstile is still needed before launch.
 - Names and phones of guests have no automatic deletion yet. The owner must choose a period before launch.
 
+## Management messages
+- Only administrators send. Members have no way to answer or to write to each other.
+- A member can read only rows addressed to her. A personal message is deleted together with her account.
+- Message text is shown as plain text, never as HTML, and is not copied to the audit log.
+- Messages have no automatic deletion yet.
+
 ## Football interest list
 - Stores name, phone and date. The public sees only the number; administrators see the details.
 - Each person can remove herself with a token kept in her browser. The list should be deleted once it is no longer needed.

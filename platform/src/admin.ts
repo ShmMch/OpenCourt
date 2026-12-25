@@ -2,6 +2,7 @@ import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { eventsAdmin } from './events-admin';
 import { interestAdmin } from './interest';
+import { messagesAdmin } from './messages';
 import { allow, csv, fail, nameField, needAccounts, phoneField, readBody, requireUser, type App } from './http';
 import { assignableRoles, can, canActOn, permissionForStatus, ROLES } from './permissions';
 import { changeUser, getUser, USER_COLUMNS, type User } from './users';
@@ -11,6 +12,7 @@ export const admin = new Hono<App>();
 admin.use(needAccounts, requireUser, allow('users.view'));
 admin.route('/', eventsAdmin);
 admin.route('/interest', interestAdmin);
+admin.route('/messages', messagesAdmin);
 
 /** Only fields the viewer may see. */
 function view(viewer: User, u: User) {

@@ -72,7 +72,7 @@ All times are UTC in the database and shown in `Asia/Jerusalem`. ✔ marks table
 | `pass_entries` ✔ | History of entries used, returned or corrected. The balance is the sum, so it can always be explained. One use per registration |
 | `registrations` ✔ | event, user, `status` confirmed / waiting / cancelled, queue sequence, attendance |
 | `interests` ✔ | Demand for a sport without games yet: name, phone, hash of the removal token |
-| `announcements`, `notifications` | Management messages: one `announcements` row, one `notifications` row per recipient with its read time. `notifications` has a unique `dedupe_key`, so a retried job cannot notify twice |
+| `announcements`, `notifications` ✔ | Management messages: one `announcements` row, one `notifications` row per recipient with its read time. `notifications` has a unique `dedupe_key`, so a retried job cannot notify twice |
 | `attachments` | Phase 5, only if content editing needs files |
 | `content_pages`, `settings` | Editable content and rules |
 | `audit_logs` ✔ | Actor, action, target, change. No personal details. A trigger blocks edits |
