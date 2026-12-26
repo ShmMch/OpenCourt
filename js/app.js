@@ -111,8 +111,8 @@ const API_URL = 'https://script.google.com/macros/s/AKfycby-n0GOgBIXnkZxdzoNK-PX
 // בדיקה שזה לא רובוט (Cloudflare Turnstile). פועלת רק כשהשרת שולח מפתח, ובדרך כלל בלי שרואים אותה.
 let robotScript = null;
 function makeRobotCheck(box, action) {
-  let key = null, id = null, token = '', failed = false, waiting = [];
-  const settle = t => { token = t; failed = !t; waiting.splice(0).forEach(f => f(t)); };
+  let key = null, id = null, token = '', failed = false, needsClick = false, waiting = [];
+  const settle = t => { token = t; failed = !t; if (t) needsClick = false; waiting.splice(0).forEach(f => f(t)); };
   return {
     start(siteKey) {
       if (!siteKey || key) return;
@@ -121,12 +121,14 @@ function makeRobotCheck(box, action) {
         const s = el('script'); s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'; s.onload = ok; s.onerror = no; document.head.append(s);
       });
       robotScript.then(() => {
-        id = turnstile.render(box, { sitekey: key, action, language: 'he', appearance: 'interaction-only', callback: settle, 'expired-callback': () => { token = ''; }, 'error-callback': () => { settle(''); return true; } });
+        id = turnstile.render(box, { sitekey: key, action, language: 'he', appearance: 'interaction-only', callback: settle, 'before-interactive-callback': () => { needsClick = true; waiting.splice(0).forEach(f => f('')); }, 'expired-callback': () => { token = ''; }, 'error-callback': () => { settle(''); return true; } });
       }).catch(() => { robotScript = null; key = null; settle(''); });
     },
     // כל אישור טוב לשליחה אחת. אם הוא עוד לא מוכן, מחכים לו עד 20 שניות.
-    token() { return token || !key || failed ? Promise.resolve(token) : new Promise(ok => { waiting.push(ok); setTimeout(() => ok(token), 20e3); }); },
-    reset() { token = ''; failed = false; if (id !== null) turnstile.reset(id); }
+    token() { return token || !key || failed || needsClick ? Promise.resolve(token) : new Promise(ok => { waiting.push(ok); setTimeout(() => ok(token), 20e3); }); },
+    // הופיעה תיבת סימון, והיא עוד לא סומנה
+    ask() { return key && needsClick && !token ? 'סמני את התיבה "יש לאמת שאינך רובוט", ואז לחצי שוב על הכפתור.' : ''; },
+    reset() { token = ''; failed = false; needsClick = false; if (id !== null) turnstile.reset(id); }
   };
 }
 
@@ -281,11 +283,12 @@ function makeRobotCheck(box, action) {
       if (!ok.checked) { msg.textContent = 'כדי להירשם צריך לאשר את הצהרת הבריאות והאחריות.'; ok.focus(); return; }
       go.disabled = true; go.textContent = 'רגע…';
       try {
-        const err = await onSubmit({ name: nm, phone: ph, website: hp.value, key: f.gameKey(), robot: await robot.token() });
+        const check = await robot.token();
+        const err = robot.ask() || await onSubmit({ name: nm, phone: ph, website: hp.value, key: f.gameKey(), robot: check });
         if (err) msg.textContent = err;
         else d.close();
       } catch (x) { msg.textContent = 'אין חיבור כרגע. נסי שוב בעוד רגע.'; }
-      robot.reset();
+      if (!robot.ask()) robot.reset();
       go.disabled = false; go.textContent = 'אישור והרשמה';
     });
     f.gameKey = () => d.dataset.key;

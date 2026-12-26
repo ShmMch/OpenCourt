@@ -48,6 +48,7 @@
     f.addEventListener('submit', async e => {
       e.preventDefault(); msg.textContent = ''; go.disabled = true;
       const check = await robot.token();
+      if (robot.ask()) { msg.textContent = robot.ask(); go.disabled = false; return; }
       const r = await send({ action: 'join', name: name.value, phone: phone.value, website: trap.value, ...(check ? { turnstile: check } : {}) });
       robot.reset();
       go.disabled = false;

@@ -3,20 +3,17 @@
 Read this first in a new session, then ARCHITECTURE.md and DEVELOPMENT_PLAN.md.
 
 ## Now
-- Phases 1 to 4 are merged and run on staging: https://opencourt-staging.opencourt-il.workers.dev
-- Phase 5 is on the branch `platform/content-reports`: administrators edit the questions and the community rules, and read reports on games, attendance and payments.
+- Phases 1 to 6 are merged and run on staging: https://opencourt-staging.opencourt-il.workers.dev
+- Turnstile is on for staging (widget `opencourt-staging`, keys set as secrets on 26 December 2026). An automated browser was refused and nothing was stored. A person has not passed it yet.
+- The branch `platform/account-link` adds "my account" at the top of the home page and a clearer message when the robot check needs a tick.
 - **No history will be moved from Google Sheets** (owner's decision, 26 December 2026). The new site starts clean and the sheet stays as an archive. No import tool is needed.
 - The live site still uses Google Sheets. The parts of the home page that need our own server stay hidden there.
 - Planned domain: `opencourt.co.il`, bought by the owner from an Israeli registrar. Not bought yet.
 - Not built: reminders, email and preferences. Email needs the domain first.
 
-- Phase 6 is on the branch `platform/hardening`: robot check, removal of old details, backup file, accessibility, more browsers, launch plan.
-
-## Release order (each step needs approval)
-1. Apply `0006_content.sql`, merge phase 5.
-2. Apply `0007_settings.sql`, merge phase 6.
-3. Create a Turnstile widget and set its two keys on staging.
-4. Rehearse a restore on staging with Time Travel.
+## Next steps (each needs approval)
+1. Merge `platform/account-link`. No database change.
+2. Rehearse a restore on staging with Time Travel.
 
 ## Tests run (26 December 2026)
 
@@ -24,7 +21,7 @@ Read this first in a new session, then ARCHITECTURE.md and DEVELOPMENT_PLAN.md.
 |---|---|
 | Type check | pass |
 | Unit, API and database (Vitest, local D1) | 209 of 209 |
-| Browser (Playwright, Chromium, desktop and 360 px) | 48 of 48 |
+| Browser (Playwright, Chromium, desktop and 360 px) | 52 of 52 |
 | `wrangler deploy --dry-run`, staging and production | pass |
 
 Five rules were broken on purpose (13th player, queue jump, late return of an entry, pass window, a moderator promoting). Tests failed each time, as they should.
@@ -35,7 +32,7 @@ Five rules were broken on purpose (13th player, queue jump, late return of an en
 - Creating a game and signing up on the real staging site; the nightly publishing job on Cloudflare
 - The live Apps Script service, on purpose
 - The Rubik web font. Safari itself: only its engine (WebKit) and Firefox are tested, on GitHub, for the public pages and the look of the administration area
-- A real Turnstile widget, and a restore on Cloudflare
+- A person passing the real Turnstile check, and a restore on Cloudflare
 - The AI update workflow end to end after its file filter changed
 
 ## Waiting for the owner
