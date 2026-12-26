@@ -2,6 +2,7 @@ import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { secureHeaders } from 'hono/secure-headers';
 import { admin } from './admin';
+import { content } from './content';
 import { demo } from './demo';
 import { accountsReady, type AccountsEnv, type Env } from './env';
 import { fail, limit, needAccounts, sameOrigin, type App } from './http';
@@ -22,7 +23,9 @@ app.use('/api/*', async (c, next) => {
   await next();
   c.header('Cache-Control', 'no-store');
 });
-app.use('/api/*', bodyLimit({ maxSize: 16 * 1024, onError: c => fail(c, 413, 'too_large', 'הבקשה גדולה מדי.') }));
+const bodies = (kb: number) => bodyLimit({ maxSize: kb * 1024, onError: c => fail(c, 413, 'too_large', 'הבקשה גדולה מדי.') });
+const small = bodies(16), long = bodies(256); // the edited texts of the site are long
+app.use('/api/*', (c, next) => (c.req.path.startsWith('/api/admin/content/') ? long : small)(c, next));
 
 app.get('/api/health', c => c.json({ ok: true, env: c.env.APP_ENV, accounts: accountsReady(c.env) }));
 
@@ -35,6 +38,7 @@ app.route('/api/demo', demo);
 app.route('/api/games', games);
 app.route('/api/interest', interest);
 app.route('/api/notices', notices);
+app.route('/api/content', content);
 
 // Only three of better-auth's routes are reachable. Its other endpoints are not exposed.
 const auth = async (c: Context<App>) => (await import('./auth')).getAuth(c.env as AccountsEnv, new URL(c.req.url).origin);
