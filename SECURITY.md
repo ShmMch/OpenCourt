@@ -26,18 +26,22 @@ Use **Security > Report a vulnerability** on GitHub if it is enabled (**Settings
 - Moderators see names and mark attendance. Phones, payments, passes and exports are for administrators.
 - Every management action on games and passes is in the audit log, except attendance and payment marks.
 - Deleting an account removes the name and phone from past games.
-- Robots: a hidden field and a limit per address. Turnstile is still needed before launch.
-- Names and phones of guests have no automatic deletion yet. The owner must choose a period before launch.
+- Robots: a hidden field, a limit per address, and Cloudflare Turnstile once its keys are set. The server checks each token once, for the right form and the right address. Production refuses sign-ups without it.
+- Names and phones of guests in old games are removed automatically once a super administrator chooses a period in `/admin`. Until then nothing is removed.
 
 ## Management messages
 - Only administrators send. Members have no way to answer or to write to each other.
 - A member can read only rows addressed to her. A personal message is deleted together with her account.
 - Message text is shown as plain text, never as HTML, and is not copied to the audit log.
-- Messages have no automatic deletion yet.
+- Old messages are deleted by the same setting as old guest details.
 
 ## Edited content
 - Stored and shown as plain text. Anything that looks like an HTML tag is refused.
 - An editor cannot overwrite a version saved after she opened the page.
+
+## Backup file
+- Only a super administrator can download it, and each download is in the audit log.
+- It has no sessions, so nobody can sign in with it, but it does hold names, phones and emails.
 
 ## Football interest list
 - Stores name, phone and date. The public sees only the number; administrators see the details.

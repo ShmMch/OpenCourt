@@ -9,7 +9,7 @@ const person = { action: 'signup', key: 'demo-open', name: 'שחקנית בדי�
 describe('api', () => {
   it('reports health with safe headers', async () => {
     const r = await app.request('/api/health', {}, env('staging'));
-    expect(await r.json()).toEqual({ ok: true, env: 'staging', accounts: false });
+    expect(await r.json()).toEqual({ ok: true, env: 'staging', accounts: false, robotCheck: false });
     expect(r.headers.get('cache-control')).toBe('no-store');
     expect(r.headers.get('x-content-type-options')).toBe('nosniff');
     expect(r.headers.get('content-security-policy')).toContain("default-src 'none'");

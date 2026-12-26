@@ -3,7 +3,7 @@
   if (!API_URL.startsWith('/')) return;
   const KEY = 'elad-women-football';
   const section = document.getElementById('football'), box = document.getElementById('fb-box'), countLine = document.getElementById('fb-count');
-  let token = null;
+  let token = null, siteKey = null;
   try { token = localStorage.getItem(KEY); } catch (e) {}
   const remember = t => { token = t; try { if (t) localStorage.setItem(KEY, t); else localStorage.removeItem(KEY); } catch (e) {} };
 
@@ -41,12 +41,15 @@
     const [phoneL, phone] = input('fb-phone', 'טלפון נייד', { type: 'tel', maxLength: 20, autocomplete: 'tel', dir: 'ltr', placeholder: '050-0000000' });
     const trap = el('input'); trap.name = 'website'; trap.tabIndex = -1; trap.autocomplete = 'off'; trap.className = 'fb-trap'; trap.setAttribute('aria-hidden', 'true');
     const msg = message(), go = el('button', 'btn btn-solid', 'שליחה'); go.type = 'submit';
+    const robotBox = el('div'), robot = makeRobotCheck(robotBox, 'interest'); robot.start(siteKey);
     const row = el('div', 'dlg-row'), btns = el('div', 'fb-btns');
     row.append(nameL, phoneL); btns.append(go, button('btn btn-line', 'ביטול', start));
-    f.append(row, trap, el('small', 'g-privacy', 'הפרטים נשמרים רק אצל המנהלות, כדי לעדכן אותך על כדורגל. זו לא הרשמה למשחק, ואפשר להסיר אותם בכל רגע.'), msg, btns);
+    f.append(row, trap, el('small', 'g-privacy', 'הפרטים נשמרים רק אצל המנהלות, כדי לעדכן אותך על כדורגל. זו לא הרשמה למשחק, ואפשר להסיר אותם בכל רגע.'), robotBox, msg, btns);
     f.addEventListener('submit', async e => {
       e.preventDefault(); msg.textContent = ''; go.disabled = true;
-      const r = await send({ action: 'join', name: name.value, phone: phone.value, website: trap.value });
+      const check = await robot.token();
+      const r = await send({ action: 'join', name: name.value, phone: phone.value, website: trap.value, ...(check ? { turnstile: check } : {}) });
+      robot.reset();
       go.disabled = false;
       if (!r.ok) { msg.textContent = r.message; return; }
       remember(r.token); showCount(r.count); joined();
@@ -57,6 +60,7 @@
   send({ action: 'status', token }).then(r => {
     if (!r.ok) return; // אין שרת או מסד נתונים: הכרטיס לא מוצג
     if (token && !r.mine) remember(null);
+    siteKey = r.turnstile;
     showCount(r.count);
     if (token) joined(); else start();
     section.hidden = false;

@@ -114,11 +114,8 @@ A partial unique index on `(event_id, user_id) WHERE status <> 'cancelled'` bloc
 
 Rules live in `platform/src/permissions.ts` and are checked on the server for every request, against the database. Nobody acts on herself; only a super administrator acts on someone of equal rank; the last super administrator cannot be removed. Permission checks and the change itself use the same role and status, so two simultaneous actions cannot slip past each other.
 
-## 5. Migration from Google Sheets
+## 5. Leaving Google Sheets
 
-1. Owner exports the sheet and the Apps Script source. The export contains personal data and is **never committed**.
-2. An import tool validates each row, normalises phone numbers, reports duplicates, and runs as a dry run by default.
-3. Import into staging using synthetic data, then a dry run on the real export with a report for approval.
-4. Switch between two games, when no registration is open. The sheet stays untouched as the fallback.
+The owner decided on 26 December 2026 not to move any history. The new site starts empty, the switch happens between two games, and the sheet stays as an archive. The steps are in DEPLOYMENT.md, section 2.
 
 **Browser storage does not move between addresses.** A player who signed up on `github.io` cannot see or cancel that sign-up on the new address, which is why the switch must fall between games.

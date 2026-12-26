@@ -1,9 +1,9 @@
 /* Layout: flyer-style white page, double-framed cards, tabbed content below the hero. Single light look, matching the printed flyer. */
 :root{
-  /* palette (from the logo): #8F1D63 plum · #F2A6C4 pink · #EC6B3B orange · #D2541F deep orange · #FBF7F2 cream */
+  /* palette (from the logo): #8F1D63 plum · #F2A6C4 pink · #EC6B3B orange · #C44C1A deep orange (dark enough for white text) · #FBF7F2 cream */
   --page:#FBF7F2; --bg:#ffffff; --ink:#3B2231; --ink-soft:#5A4351; --muted:#7A6472;
   --brand:#8F1D63; --brand-dark:#6F0F4B; --pink:#F2A6C4; --pink-soft:#FDF1F6; --pink-line:#F5D5E3;
-  --orange:#EC6B3B; --orange-deep:#D2541F; --orange-soft:#FEEFE6; --orange-ink:#9A3A12; --tint:#FFF8FA; --on-brand:#ffffff; --on-brand-soft:#F6D6E5;
+  --orange:#EC6B3B; --orange-deep:#C44C1A; --orange-soft:#FEEFE6; --orange-ink:#9A3A12; --tint:#FFF8FA; --on-brand:#ffffff; --on-brand-soft:#F6D6E5;
   --font:'Rubik', 'Assistant', 'Arial Hebrew', system-ui, sans-serif;
   color-scheme: light;
 }
@@ -375,3 +375,6 @@ details p{padding:0 22px 20px;color:var(--ink-soft)}
 
 /* טקסט שנערך בעמוד הניהול יכול להכיל שורות חדשות */
 .rules p,.faq details p{white-space:pre-line}
+
+.own-links{display:flex;gap:20px;flex-wrap:wrap}
+.own-links a{font-weight:700;color:var(--brand);padding-block:10px}

@@ -11,6 +11,8 @@ import { interest } from './interest';
 import { me } from './me';
 import { notices } from './messages';
 import { publishDue } from './registrations';
+import { purge } from './settings';
+import { siteKey } from './human';
 import { cleanup } from './users';
 
 export const app = new Hono<App>();
@@ -27,7 +29,7 @@ const bodies = (kb: number) => bodyLimit({ maxSize: kb * 1024, onError: c => fai
 const small = bodies(16), long = bodies(256); // the edited texts of the site are long
 app.use('/api/*', (c, next) => (c.req.path.startsWith('/api/admin/content/') ? long : small)(c, next));
 
-app.get('/api/health', c => c.json({ ok: true, env: c.env.APP_ENV, accounts: accountsReady(c.env) }));
+app.get('/api/health', c => c.json({ ok: true, env: c.env.APP_ENV, accounts: accountsReady(c.env), robotCheck: !!siteKey(c.env) }));
 
 // Fake sign-up service. Only the listed environments get it: a missing or wrong APP_ENV means no demo data.
 app.use('/api/demo/*', async (c, next) => {
@@ -70,5 +72,6 @@ export default {
     if (!env.DB) return;
     await publishDue(env.DB, new Date().toISOString());
     await cleanup(env.DB);
+    await purge(env.DB, new Date().toISOString());
   }
 } satisfies ExportedHandler<Env>;

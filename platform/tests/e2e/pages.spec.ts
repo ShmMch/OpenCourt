@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test';
 
-// The production build with Google replaced by a fake answer: no test ever contacts the real sheet.
-test('production build talks to the sign-up service within its security policy', async ({ page }) => {
-  const csp: string[] = [];
+// The site as GitHub Pages serves it today, with Google replaced by a fake answer: no test ever contacts the real sheet.
+test('the live GitHub Pages copy still works with the Google service', async ({ page }) => {
   const calls: string[] = [];
-  page.on('console', m => { if (/Content Security Policy/i.test(m.text())) csp.push(m.text()); });
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
   await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
   await page.route(/script\.google(usercontent)?\.com/, r => {
     calls.push(r.request().url());
@@ -18,7 +18,9 @@ test('production build talks to the sign-up service within its security policy',
   expect(calls).toHaveLength(1); // the early request from the inline script is allowed and reused
   await expect(page.locator('#football')).toBeHidden(); // no server of ours to count with yet
   await expect(page.locator('#notices')).toBeHidden();
-  expect(csp).toEqual([]);
-  expect((await page.request.get('http://localhost:8788/api/demo/exec')).status()).toBe(404);
-  expect((await page.request.get('http://localhost:8788/')).headers()['x-robots-tag']).toBeUndefined();
+  await expect(page.locator('#own-links')).toBeHidden();
+  await page.getByRole('button', { name: 'להרשמה', exact: true }).click(); // the dialog opens without the robot check
+  await expect(page.getByLabel('מספר טלפון נייד')).toBeVisible();
+  expect(errors).toEqual([]);
+  expect(calls.every(u => u.startsWith('https://script.google.com/'))).toBe(true);
 });

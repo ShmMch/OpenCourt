@@ -75,8 +75,9 @@ test('member is kept out of the administration area', async ({ page }, info) => 
   await expect(page.getByRole('alert')).toHaveText('הדף הזה פתוח למנהלות בלבד.');
 });
 
-test('production without account settings says so', async ({ page }) => {
-  await page.goto('http://localhost:8788/account');
+test('without account settings the page says so', async ({ page }) => {
+  await page.route('**/api/me', r => r.fulfill({ status: 503, json: { ok: false, code: 'accounts_off' } }));
+  await page.goto('/account');
   await expect(page.locator('h2')).toHaveText('החשבונות עוד לא נפתחו');
 });
 

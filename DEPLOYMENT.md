@@ -5,7 +5,7 @@ Everything is done in the browser. Steps follow Cloudflare's documentation as of
 | Worker | Built from | Sign-up data |
 |---|---|---|
 | `opencourt-staging` | `main`, plus a preview per branch | Test games only; previews show demo games |
-| `opencourt-production` | `production` branch only | Live Google Sheet |
+| `opencourt-production` | `production` branch only | Its own database, separate from staging. Not created yet |
 
 Merging to `main` also updates GitHub Pages, as it always has.
 
@@ -30,15 +30,26 @@ Merging to `main` also updates GitHub Pages, as it always has.
 
 Preview addresses are public, although search engines are told not to index them. They contain demo data only.
 
-## 2. Production (only after approval)
+## 2. Launch (every step needs the owner's approval)
 
-1. On GitHub, create a branch named `production` from `main`.
-2. Repeat section 1 with name `opencourt-production`, production branch `production`, build command `npm run build:production`, deploy command `npx wrangler deploy --env production`, and **preview builds off**.
-3. Check that `/api/health` shows `"env":"production"` and that the real next game appears.
+No history moves from Google Sheets. The new site starts empty, and the sheet stays as an archive.
 
-To release: open a pull request from `main` to `production`, review staging, merge.
+**Prepare, with no effect on players**
+1. The owner buys `opencourt.co.il`. Claude adds it to Cloudflare, and the owner enters the two nameservers at the registrar.
+2. Create the database `opencourt-production` and apply all files from `platform/migrations/`. Add it to `env.production` in `wrangler.jsonc`.
+3. Create a Turnstile widget for the domain. In Google, add a second OAuth client with the redirect address `https://opencourt.co.il/api/auth/callback/google`.
+4. Create the branch `production` and the Worker `opencourt-production`: as in section 1, with build command `npm run build:production`, deploy command `npx wrangler deploy --env production`, and **preview builds off**. Then add its secrets (section 6).
+5. `/api/health` must show `"env":"production"`, `"accounts":true` and `"robotCheck":true`. Without the robot check production refuses every sign-up.
+6. The owner signs in, becomes super administrator, appoints a second one, chooses when old details are deleted, creates the next games and downloads a first backup. Accounts from staging do not move.
 
-GitHub Pages stays online. Do not send players to the new address while a game's registration is open (ARCHITECTURE.md, section 4).
+**Switch, between two games, when no registration is open**
+1. Connect the domain to the Worker and try a sign-up and a cancellation from a phone.
+2. Replace the GitHub Pages site with a page that sends visitors to the new address. The old sign-up closes.
+3. Post the new address in the WhatsApp group.
+
+**If something goes wrong:** restore the GitHub Pages site. The Google service is not removed, so the old sign-up works again at once. Names registered on the new site must then be copied by hand from the player export.
+
+Later releases: open a pull request from `main` to `production`, review staging, merge.
 
 ## 3. Turn on accounts (staging)
 
@@ -66,19 +77,24 @@ Branch previews have no accounts, because Google accepts only fixed redirect add
 
 ## 4. Back up and restore
 
-D1 keeps a restorable history on its own (Time Travel): 7 days on the free plan, 30 on the paid one. Restoring uses a Wrangler command that Claude can prepare; it replaces the whole database and needs approval. A restore has not been rehearsed yet (Phase 6). The CSV export is a list for people, not a backup.
+1. **Time Travel** is automatic: D1 can return to any minute of the last 7 days (30 on the paid plan). It replaces the whole database and needs approval. Not rehearsed on Cloudflare yet.
+2. **Backup file:** a super administrator downloads it from `/admin` > settings. It holds everything except sign-in sessions. Once a month is reasonable. It contains personal data: never put it in this repository or in chat.
+
+   To restore: create an empty database, apply the migrations, run `node scripts/restore-sql.mjs backup.json restore.sql`, and run that file on the database. An automatic test restores a backup into an empty database and compares every row.
+
+A restore brings back details that were deleted after the backup was made. Repeat those deletions.
 
 ## 5. Roll back
 
 - **Fast:** Cloudflare > the Worker > **Deployments** > choose an earlier version > roll back.
 - **Permanent:** revert the pull request on GitHub.
-- **Whole platform:** send players back to the GitHub Pages address.
+- **Whole platform:** see the end of section 2.
 
 Migrations only add. If a release is rolled back, the older code keeps working with the newer database.
 
 ## 6. Secrets
 
-They are set in **Settings > Variables and Secrets**, type Secret, separately for each Worker. Never in this repository or in chat.
+They are set in **Settings > Variables and Secrets**, type Secret, separately for each Worker. Never in this repository or in chat. Besides the four in section 3, the robot check needs `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET`; it is off until both exist.
 
 ## 7. Troubleshooting
 

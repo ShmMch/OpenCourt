@@ -12,32 +12,25 @@ beforeAll(async () => {
 });
 const read = (t, f) => readFile(path.join(out[t], f), 'utf8');
 
-describe('production build', () => {
-  it('ships the existing site byte for byte', async () => {
-    for (const f of ['index.html', 'css/style.css', 'js/app.js', 'js/content.js', 'img/logo.webp', 'img/qr.png', 'img/favicon.png'])
-      expect(await readFile(path.join(out.production, f)), f).toEqual(await readFile(path.join(root, f)));
+describe.each(['staging', 'production'])('%s build', target => {
+  it('changes only the sign-up address in the site', async () => {
+    for (const f of ['css/style.css', 'js/content.js', 'js/football.js', 'img/logo.webp', 'img/qr.png'])
+      expect(await readFile(path.join(out[target], f)), f).toEqual(await readFile(path.join(root, f)));
+    expect(await read(target, 'js/app.js')).toContain("const API_URL = '/api/games/exec'");
   });
   it('publishes nothing but the site', async () => {
-    expect((await readdir(out.production)).sort()).toEqual(['404.html', '_headers', 'account.html', 'admin.html', 'app', 'css', 'img', 'index.html', 'js', 'tracks.html']);
+    expect((await readdir(out[target])).sort()).toEqual(['404.html', '_headers', 'account.html', 'admin.html', 'app', 'css', 'img', 'index.html', 'js', 'tracks.html']);
   });
-  it('allows the live sign-up service and search engines', async () => {
-    const h = await read('production', '_headers');
-    expect(h).toContain('https://script.google.com');
-    expect(h).not.toContain('noindex');
-    for (const hash of inlineScriptHashes(await read('production', 'index.html'))) expect(h).toContain(hash);
+  it('cannot reach the Google sign-up service', async () => {
+    for (const f of ['index.html', 'js/app.js']) expect(await read(target, f), f).not.toContain('script.google.com/macros');
+    const h = await read(target, '_headers');
+    expect(h).not.toContain('script.google');
+    expect(h.includes('noindex')).toBe(target === 'staging');
+    for (const hash of inlineScriptHashes(await read(target, 'index.html'))) expect(h).toContain(hash);
   });
 });
-
-describe('staging build', () => {
-  it('cannot reach the live sign-up service', async () => {
-    for (const f of ['index.html', 'js/app.js']) expect(await read('staging', f), f).not.toContain('script.google.com/macros');
-    const h = await read('staging', '_headers');
-    expect(h).not.toContain('script.google');
-    expect(h).toContain('noindex');
-  });
-  it('fails when the site no longer has the expected sign-up URL', () => {
-    expect(() => useOwnApi({ html: '', appJs: '' })).toThrow(/not found/);
-  });
+it('the build fails when the site no longer has the expected sign-up URL', () => {
+  expect(() => useOwnApi({ html: '', appJs: '' })).toThrow(/not found/);
 });
 
 describe('guards', () => {

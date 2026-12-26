@@ -113,3 +113,25 @@ test('football card measures demand: join, reload, leave', async ({ page }, info
   await expect(card.getByRole('button', { name: 'אני בעניין!' })).toBeVisible();
   await card.screenshot({ path: `test-results/football-${info.project.name}.png` });
 });
+
+test('the robot check runs inside the security policy and its token is sent once', async ({ page }) => {
+  const sent: string[] = [], blocked: string[] = [];
+  page.on('console', m => { if (/Content.Security.Policy/i.test(m.text())) blocked.push(m.text()); });
+  // A stand-in for Cloudflare's script: each render or reset gives a new token.
+  await page.route('https://challenges.cloudflare.com/**', r => r.fulfill({ contentType: 'text/javascript',
+    body: 'let n=0,o;window.turnstile={render(b,x){o=x;setTimeout(()=>o.callback(x.action+x.sitekey+ ++n),300);return "w"},reset(){setTimeout(()=>o.callback(o.action+o.sitekey+ ++n),300)}};' }));
+  await page.route('**/api/games/exec', async r => {
+    const b = r.request().postDataJSON();
+    if (b.action === 'signup') { sent.push(b.turnstile); return r.fulfill({ json: { ok: false, message: 'נסי שוב' } }); }
+    const res = await r.fetch();
+    return r.fulfill({ response: res, json: { ...(await res.json()), turnstile: 'KEY' } });
+  });
+  await page.goto('/');
+  await page.locator('button.g-cta').first().click();
+  await page.getByLabel('שם', { exact: true }).fill('שחקנית');
+  await page.getByLabel('מספר טלפון נייד').fill('050-0000000');
+  await page.locator('#d-consent').check();
+  for (let i = 1; i <= 2; i++) { await page.getByRole('button', { name: 'אישור והרשמה' }).click(); await expect.poll(() => sent.length).toBe(i); await expect(page.getByRole('button', { name: 'אישור והרשמה' })).toBeEnabled(); }
+  expect(sent).toEqual(['signupKEY1', 'signupKEY2']);
+  expect(blocked).toEqual([]);
+});
