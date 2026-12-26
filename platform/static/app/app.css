@@ -63,3 +63,9 @@ dialog.sheet .card{border:0}
 .compose{display:grid;gap:12px}
 .field[hidden]{display:none}
 .is-new{border-inline-start:4px solid var(--orange);padding-inline-start:12px}
+.item textarea{min-height:110px}
+.linkish:disabled{opacity:.4;cursor:default}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.stat{background:var(--pink-soft);border-radius:16px;padding:14px 16px;display:grid;gap:2px;align-content:start}
+.stat b{font-size:28px;font-weight:900;color:var(--brand);line-height:1.2}
+.stat small,.table-wrap small{color:var(--muted);display:block;font-weight:400}

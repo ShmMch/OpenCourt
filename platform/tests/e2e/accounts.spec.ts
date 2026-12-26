@@ -196,3 +196,44 @@ test('management messages: home page notice and a personal message', async ({ br
   await expect(member.locator('#main')).toContainText('שלום לך');
   await expect(member.locator('.is-new')).toHaveCount(0);
 });
+
+test('administrator edits the questions, brings back an older version and reads the report', async ({ page }, info) => {
+  const p = info.project.name;
+  page.on('dialog', d => d.accept());
+  await as(page, p, 'super');
+  await page.goto('/admin');
+  await page.getByRole('tab', { name: 'תוכן האתר' }).click();
+  // Both screen sizes run at once on one database, so each edits its own section.
+  const rules = p === 'mobile', word = rules ? 'כלל' : 'שאלה';
+  if (rules) await page.getByLabel('מה לערוך').selectOption('rules');
+  const first = page.getByLabel(`${word} 1`, { exact: true });
+  await expect(first).toHaveValue(rules ? 'משתתפות רק נרשמות' : 'איך ומתי נרשמים למשחק?');
+  const count = await page.locator('.item').count();
+  await first.fill('<b>לא</b>');
+  await page.getByRole('button', { name: 'שמירה ופרסום' }).click();
+  await expect(page.locator('#panel .msg')).toContainText('HTML');
+  await first.fill(`נערך ${p}`);
+  await page.getByRole('button', { name: `למטה: ${word} 1`, exact: true }).click();
+  await page.getByRole('button', { name: 'שמירה ופרסום' }).click();
+  await expect(page.locator('#panel .msg')).toContainText('נשמר');
+  await page.screenshot({ path: `test-results/content-${p}.png` });
+  await page.goto('/' + (rules ? '#rules' : '#faq'));
+  const items = page.locator(rules ? '.rules li' : '#faq-list details');
+  await expect(items.nth(1)).toContainText(`נערך ${p}`);
+  await expect(items).toHaveCount(count);
+
+  await page.goto('/admin');
+  await page.getByRole('tab', { name: 'תוכן האתר' }).click();
+  if (rules) await page.getByLabel('מה לערוך').selectOption('rules');
+  await page.getByLabel(`${word} 2`, { exact: true }).fill('שוב');
+  await page.getByRole('button', { name: 'שמירה ופרסום' }).click();
+  await expect(page.locator('#panel .msg')).toContainText('נשמר');
+  await page.getByText('גרסאות קודמות').click();
+  await page.getByRole('button', { name: 'טעינה לעורך' }).first().click();
+  await expect(page.getByLabel(`${word} 2`, { exact: true })).toHaveValue(`נערך ${p}`);
+
+  await page.getByRole('tab', { name: 'דוחות' }).click();
+  await expect(page.locator('.stats').first()).toContainText('משחקים שהתקיימו');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  await page.screenshot({ path: `test-results/reports-${p}.png`, fullPage: true });
+});

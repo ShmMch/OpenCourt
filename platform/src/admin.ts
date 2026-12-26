@@ -1,9 +1,11 @@
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
+import { contentAdmin } from './content';
 import { eventsAdmin } from './events-admin';
 import { interestAdmin } from './interest';
 import { messagesAdmin } from './messages';
 import { allow, csv, fail, nameField, needAccounts, phoneField, readBody, requireUser, type App } from './http';
+import { reports } from './reports';
 import { assignableRoles, can, canActOn, permissionForStatus, ROLES } from './permissions';
 import { changeUser, getUser, USER_COLUMNS, type User } from './users';
 
@@ -13,6 +15,8 @@ admin.use(needAccounts, requireUser, allow('users.view'));
 admin.route('/', eventsAdmin);
 admin.route('/interest', interestAdmin);
 admin.route('/messages', messagesAdmin);
+admin.route('/content', contentAdmin);
+admin.route('/reports', reports);
 
 /** Only fields the viewer may see. */
 function view(viewer: User, u: User) {

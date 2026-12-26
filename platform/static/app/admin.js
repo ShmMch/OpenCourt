@@ -1,5 +1,7 @@
+import { contentTab } from './content.js';
 import { gamesTab } from './games.js';
 import { AUDIENCE, composer, messagesTab } from './messages.js';
+import { reportsTab } from './reports.js';
 import { api, busy, button, day, el, field, gameTime, PASS, PASS_STATE, phoneText, pill, ROLE, STATUS, when } from './ui.js';
 
 const main = document.getElementById('main');
@@ -11,7 +13,7 @@ const ACTION = {
   'user.edited': 'עריכת פרטים', 'user.status': 'שינוי סטטוס', 'user.role': 'שינוי תפקיד', 'user.note_added': 'הערה חדשה',
   'user.deleted': 'מחיקת חשבון עצמית', 'users.exported': 'ייצוא רשימת חברות', 'admin.bootstrapped': 'מינוי מנהלת־העל הראשונה',
   'event.created': 'משחק חדש', 'event.edited': 'עריכת משחק', 'event.published': 'פרסום משחק', 'event.cancelled': 'ביטול משחק', 'event.draft': 'החזרת משחק לטיוטה', 'event.auto_published': 'פרסום אוטומטי', 'event.deleted': 'מחיקת טיוטה',
-  'message.sent': 'הודעה נשלחה', 'message.withdrawn': 'הודעה הוסרה', 'interest.exported': 'ייצוא מתעניינות בכדורגל', 'interest.removed': 'הסרת מתעניינת בכדורגל', 'event.exported': 'ייצוא רשימת שחקניות', 'registration.added': 'הוספת שחקנית', 'registration.cancelled': 'הסרת שחקנית', 'registration.promoted': 'הכנסה מרשימת ההמתנה',
+  'content.saved': 'עדכון תוכן האתר', 'report.exported': 'ייצוא דוח', 'message.sent': 'הודעה נשלחה', 'message.withdrawn': 'הודעה הוסרה', 'interest.exported': 'ייצוא מתעניינות בכדורגל', 'interest.removed': 'הסרת מתעניינת בכדורגל', 'event.exported': 'ייצוא רשימת שחקניות', 'registration.added': 'הוספת שחקנית', 'registration.cancelled': 'הסרת שחקנית', 'registration.promoted': 'הכנסה מרשימת ההמתנה',
   'pass.created': 'מנוי חדש', 'pass.freeze': 'הקפאת מנוי', 'pass.unfreeze': 'ביטול הקפאה', 'pass.end': 'סיום מנוי', 'pass.paid': 'עדכון תשלום', 'pass.correct': 'תיקון כניסות'
 };
 
@@ -159,8 +161,9 @@ function describe(e) {
   const d = e.detail;
   if (e.action === 'user.status') return `${STATUS[d.from]} ← ${STATUS[d.to]}`;
   if (e.action === 'user.role') return `${ROLE[d.from]} ← ${ROLE[d.to]}`;
-  if (e.action === 'users.exported' || e.action === 'interest.exported') return `${d.rows} שורות`;
+  if (e.action === 'users.exported' || e.action === 'interest.exported' || e.action === 'report.exported') return `${d.rows} שורות`;
   if (e.action.startsWith('message.') && !e.target) return AUDIENCE[d.audience];
+  if (e.action === 'content.saved') return d.section === 'faq' ? 'שאלות ותשובות' : 'כללי הקהילה';
   if (e.startsAt) return gameTime(e.startsAt);
   if (e.action === 'event.deleted') return `${d.title}, ${gameTime(d.startsAt)}`;
   if (e.action === 'pass.correct') return `${d.delta > 0 ? '+' : ''}${d.delta}`;
@@ -179,7 +182,7 @@ const view = el('div', { class: 'app-main', role: 'tabpanel', id: 'panel' });
 const r = await api('GET', '/api/me');
 if (r.ok && r.user.permissions.includes('users.view')) {
   me = r.user;
-  const tabs = [me.permissions.includes('events.view') && ['משחקים', v => gamesTab(v, me)], ['חברות', membersView], me.permissions.includes('messages.send') && ['הודעות', v => messagesTab(v)], me.permissions.includes('users.contact') && ['כדורגל', interestView], me.permissions.includes('audit.view') && ['יומן פעולות', v => auditView(v)]].filter(Boolean).map(([label, fn]) =>
+  const tabs = [me.permissions.includes('events.view') && ['משחקים', v => gamesTab(v, me)], ['חברות', membersView], me.permissions.includes('messages.send') && ['הודעות', v => messagesTab(v)], me.permissions.includes('reports.view') && ['דוחות', v => reportsTab(v, me)], me.permissions.includes('content.edit') && ['תוכן האתר', v => contentTab(v)], me.permissions.includes('users.contact') && ['כדורגל', interestView], me.permissions.includes('audit.view') && ['יומן פעולות', v => auditView(v)]].filter(Boolean).map(([label, fn]) =>
     el('button', { class: 'tab', type: 'button', role: 'tab', 'aria-controls': 'panel', on: { click: e => pick(e.currentTarget, fn) } }, label));
   const pick = (b, fn) => { tabs.forEach(t => t.setAttribute('aria-selected', String(t === b)));
     const page = el('div', { class: 'app-main' }); // a slow answer for the previous tab lands in its own, detached page

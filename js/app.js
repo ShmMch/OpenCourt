@@ -3,18 +3,22 @@ const plusSvg = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 
 const ballSvg = '<svg aria-hidden="true" width="100" height="100" viewBox="-60 -60 120 120" fill="none"><circle r="52" fill="#F2762E" stroke="#4a0a2c" stroke-width="4"/><path d="M-52 0H52M0 -52V52M-37 -37C-14 -14 -14 14 -37 37M37 -37C14 -14 14 14 37 37" stroke="#4a0a2c" stroke-width="4"/></svg>';
 
 const faqList = document.getElementById('faq-list');
-faqs.forEach(([q, a, post], i) => {
+function renderFaq(list) {
+  faqList.replaceChildren();
+  list.forEach(([q, a, post], i) => {
   const d = el('details'); if (i === 0) d.open = true;
   const s = el('summary'); s.append(el('span', null, q)); const p = el('span', 'plus'); p.innerHTML = plusSvg; s.append(p);
   const ans = el('p', null, a);
   d.append(s, ans);
-  if (post != null) {
+  if (posts[post]) {
     const b = el('button', 'linkish', 'למדריך בבלוג: ' + posts[post].title.split(':')[0].split('?')[0]);
     b.type = 'button'; b.style.margin = '-12px 22px 14px'; b.addEventListener('click', () => openPost(post));
     d.append(b);
   }
   faqList.append(d);
-});
+  });
+}
+renderFaq(faqs);
 
 const postsBox = document.getElementById('posts');
 posts.forEach((p, i) => {
