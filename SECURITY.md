@@ -35,6 +35,10 @@ Use **Security > Report a vulnerability** on GitHub if it is enabled (**Settings
 - Message text is shown as plain text, never as HTML, and is not copied to the audit log.
 - Messages have no automatic deletion yet.
 
+## Edited content
+- Stored and shown as plain text. Anything that looks like an HTML tag is refused.
+- An editor cannot overwrite a version saved after she opened the page.
+
 ## Football interest list
 - Stores name, phone and date. The public sees only the number; administrators see the details.
 - Each person can remove herself with a token kept in her browser. The list should be deleted once it is no longer needed.

@@ -3,25 +3,24 @@
 Read this first in a new session, then ARCHITECTURE.md and DEVELOPMENT_PLAN.md.
 
 ## Now
-- Phases 1 to 3 are merged and run on staging: https://opencourt-staging.opencourt-il.workers.dev . The owner signed in with Google and is super administrator. The Google Sheets import tool is not built; it needs the Apps Script source.
-- Weekly games and the football interest card are merged too.
-- Phase 4 is on the branch `platform/messages`: one-way management messages (home page notice, all members, one member, members of a game) and automatic notices for promotion, a changed time or place, and a cancelled game.
-- Not in Phase 4: reminders, email and preferences. Email needs the domain first, and a reminder that waits inside the account page helps little.
-- The football card is hidden on the live site, because only our own server can count. There are no football games yet.
-- The live site still uses Google Sheets. Phase 3 adds code paths to `js/app.js` that run only against our own server.
+- Phases 1 to 4 are merged and run on staging: https://opencourt-staging.opencourt-il.workers.dev
+- Phase 5 is on the branch `platform/content-reports`: administrators edit the questions and the community rules, and read reports on games, attendance and payments.
+- **No history will be moved from Google Sheets** (owner's decision, 26 December 2026). The new site starts clean and the sheet stays as an archive. No import tool is needed.
+- The live site still uses Google Sheets. The parts of the home page that need our own server stay hidden there.
 - Planned domain: `opencourt.co.il`, bought by the owner from an Israeli registrar. Not bought yet.
+- Not built: reminders, email and preferences. Email needs the domain first.
 
 ## Release order for this branch (each step needs approval)
-1. Apply `0005_messages.sql` to the staging database.
-2. Merge. Staging updates itself. The live site gets a hidden notice area, with no visible change.
+1. Apply `0006_content.sql` to the staging database.
+2. Merge.
 
-## Tests run (25 December 2026)
+## Tests run (26 December 2026)
 
 | Suite | Result |
 |---|---|
 | Type check | pass |
-| Unit, API and database (Vitest, local D1) | 180 of 180 |
-| Browser (Playwright, Chromium, desktop and 360 px) | 40 of 40 |
+| Unit, API and database (Vitest, local D1) | 194 of 194 |
+| Browser (Playwright, Chromium, desktop and 360 px) | 42 of 42 |
 | `wrangler deploy --dry-run`, staging and production | pass |
 
 Five rules were broken on purpose (13th player, queue jump, late return of an entry, pass window, a moderator promoting). Tests failed each time, as they should.
@@ -37,13 +36,14 @@ Five rules were broken on purpose (13th player, queue jump, late return of an en
 ## Waiting for the owner
 1. Approval of the two release steps above.
 2. How to measure football demand on the live site before the move: a Google Form, or wait for the new site.
-2. Before moving the real data: the Apps Script source, and the sheet's column names with **no personal data**.
-3. Before launch: Turnstile (needs a Cloudflare widget), and how long to keep names and phones of past games.
+3. Does the Google Sheet do anything automatic besides registration, such as sending mail?
+4. Before launch: the domain, Turnstile, and how long to keep names and phones of past games.
 
 ## Next
-Import tool when the source arrives, then Phase 5: content editing and reports.
+Phase 6: hardening and launch.
 
 ## Things to know
+- Once a section was edited in `/admin`, changes to its text in `index.html` or `js/content.js` no longer show on our own server.
 - `build.mjs` stops with a clear message if the sign-up URL or its check in `js/app.js` changes, or if a page uses an inline handler such as `onclick`. Fix the cause; do not remove the check.
 - New top-level public folders must be added to `PUBLIC_DIRS` in `build.mjs`.
 - GitHub Pages may process Markdown with Jekyll. Avoid double curly braces in `.md` files.

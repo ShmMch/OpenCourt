@@ -2,6 +2,8 @@
 
 ## Unreleased
 ### Added
+- Administrators edit the questions and the community rules, with a history of versions
+- Reports: games, attendance, occupancy, unique players and payments for any period, with a spreadsheet export
 - One-way management messages: home page notice with an end time, all members, one member, members of a game; WhatsApp share button; withdrawal and read counts
 - Automatic notices in the account page: promoted from the waiting list, time or place changed, game cancelled
 - Weekly games: up to 26 at once, each published automatically a week before; drafts can be deleted
