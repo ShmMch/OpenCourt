@@ -1,6 +1,7 @@
 // טקסטים שנערכו בעמוד הניהול מחליפים את הטקסטים הקבועים. רק כשהאתר מחובר לשרת שלנו.
 (function siteContent() {
   if (!API_URL.startsWith('/')) return;
+  document.getElementById('own-links').hidden = false;
   fetch('/api/content').then(r => r.ok ? r.json() : null).then(d => {
     if (!d) return;
     if (d.faq) renderFaq(d.faq.map(x => [x.title, x.body, x.post]));

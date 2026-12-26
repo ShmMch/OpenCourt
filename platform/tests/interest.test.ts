@@ -13,7 +13,7 @@ it('counts each person once, shows only the number, and lets her leave', async (
   expect(await join('אחת')).toMatchObject({ status: 409 });
   expect(await join('שתיים')).toMatchObject({ count: 2 }); // a sister may share the phone
   const s = await send({ action: 'status', token: a.token });
-  expect(s).toEqual({ status: 200, ok: true, count: 2, mine: true });
+  expect(s).toEqual({ status: 200, ok: true, count: 2, mine: true, turnstile: null });
   expect(await send({ action: 'status', token: null })).toMatchObject({ count: 2, mine: false });
   expect(JSON.stringify((await t.db.prepare('SELECT * FROM interests').all()).results)).not.toContain(a.token);
   expect(await send({ action: 'leave', token: 'wrong' })).toMatchObject({ count: 2 });

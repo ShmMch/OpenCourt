@@ -11,7 +11,7 @@ export const cookieFor = token => `${token}.${createHmac('sha256', E2E_SECRET).u
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   rmSync(DIR, { recursive: true, force: true });
   mkdirSync(DIR, { recursive: true });
-  const people = ['desktop', 'mobile'].flatMap(p => [
+  const people = ['desktop', 'mobile', 'firefox', 'webkit'].flatMap(p => [
     [`${p}-super`, 'דנה מנהלת', 'super', 'active', 1], [`${p}-moderator`, 'רות רכזת', 'moderator', 'active', 1],
     [`${p}-new`, `חדשה ${p}`, 'member', 'pending', 0], [`${p}-wait`, `ממתינה ${p}`, 'member', 'pending', 1],
     [`${p}-member`, `חברה ${p}`, 'member', 'active', 1]]);

@@ -2,6 +2,10 @@
 
 ## Unreleased
 ### Added
+- Robot check (Cloudflare Turnstile) on sign-up and on the football list; off until its keys are set
+- Settings for super administrators: automatic removal of old guest details, and a backup file with a tested restore
+- Links to the account and tracks pages on the home page (own server only)
+- Automatic accessibility checks, and browser tests in Firefox and Safari's engine
 - Administrators edit the questions and the community rules, with a history of versions
 - Reports: games, attendance, occupancy, unique players and payments for any period, with a spreadsheet export
 - One-way management messages: home page notice with an end time, all members, one member, members of a game; WhatsApp share button; withdrawal and read counts
@@ -21,6 +25,8 @@
 - Project documentation
 
 ### Changed
+- The production build uses our own server. Only GitHub Pages still uses Google Sheets
+- The orange of the waiting-list button is slightly darker, so that its white text is readable
 - Staging shows games created in `/admin` instead of demo games
 - Request limits are counted separately for games, accounts and administration
 - Requirements: three participation tracks (fixed 16, flexible 8, single entry) planned for Phase 3

@@ -2,6 +2,7 @@ import { contentTab } from './content.js';
 import { gamesTab } from './games.js';
 import { AUDIENCE, composer, messagesTab } from './messages.js';
 import { reportsTab } from './reports.js';
+import { settingsTab } from './settings.js';
 import { api, busy, button, day, el, field, gameTime, PASS, PASS_STATE, phoneText, pill, ROLE, STATUS, when } from './ui.js';
 
 const main = document.getElementById('main');
@@ -13,7 +14,7 @@ const ACTION = {
   'user.edited': 'עריכת פרטים', 'user.status': 'שינוי סטטוס', 'user.role': 'שינוי תפקיד', 'user.note_added': 'הערה חדשה',
   'user.deleted': 'מחיקת חשבון עצמית', 'users.exported': 'ייצוא רשימת חברות', 'admin.bootstrapped': 'מינוי מנהלת־העל הראשונה',
   'event.created': 'משחק חדש', 'event.edited': 'עריכת משחק', 'event.published': 'פרסום משחק', 'event.cancelled': 'ביטול משחק', 'event.draft': 'החזרת משחק לטיוטה', 'event.auto_published': 'פרסום אוטומטי', 'event.deleted': 'מחיקת טיוטה',
-  'content.saved': 'עדכון תוכן האתר', 'report.exported': 'ייצוא דוח', 'message.sent': 'הודעה נשלחה', 'message.withdrawn': 'הודעה הוסרה', 'interest.exported': 'ייצוא מתעניינות בכדורגל', 'interest.removed': 'הסרת מתעניינת בכדורגל', 'event.exported': 'ייצוא רשימת שחקניות', 'registration.added': 'הוספת שחקנית', 'registration.cancelled': 'הסרת שחקנית', 'registration.promoted': 'הכנסה מרשימת ההמתנה',
+  'settings.saved': 'שינוי הגדרות', 'data.purged': 'מחיקת פרטים ישנים', 'backup.downloaded': 'הורדת גיבוי', 'content.saved': 'עדכון תוכן האתר', 'report.exported': 'ייצוא דוח', 'message.sent': 'הודעה נשלחה', 'message.withdrawn': 'הודעה הוסרה', 'interest.exported': 'ייצוא מתעניינות בכדורגל', 'interest.removed': 'הסרת מתעניינת בכדורגל', 'event.exported': 'ייצוא רשימת שחקניות', 'registration.added': 'הוספת שחקנית', 'registration.cancelled': 'הסרת שחקנית', 'registration.promoted': 'הכנסה מרשימת ההמתנה',
   'pass.created': 'מנוי חדש', 'pass.freeze': 'הקפאת מנוי', 'pass.unfreeze': 'ביטול הקפאה', 'pass.end': 'סיום מנוי', 'pass.paid': 'עדכון תשלום', 'pass.correct': 'תיקון כניסות'
 };
 
@@ -175,14 +176,14 @@ async function auditView(view, page = 0) {
   if (!r.ok) { view.replaceChildren(el('p', { class: 'msg', role: 'alert' }, r.message)); return; }
   view.replaceChildren(r.entries.length ? el('ul', { class: 'log card' }, ...r.entries.map(e => el('li', {},
     el('b', {}, ACTION[e.action] ?? e.action), e.target && e.target !== e.actor ? ` · ${e.target}` : '', describe(e) && ` · ${describe(e)}`,
-    el('time', {}, `${when(e.createdAt)} · ${e.actor ?? (e.action === 'event.auto_published' ? 'האתר' : 'חשבון שנמחק')}`)))) : el('p', { class: 'muted' }, 'עוד אין פעולות ביומן.'), pager(r, p => auditView(view, p)) || '');
+    el('time', {}, `${when(e.createdAt)} · ${e.actor ?? (['event.auto_published', 'data.purged'].includes(e.action) ? 'האתר' : 'חשבון שנמחק')}`)))) : el('p', { class: 'muted' }, 'עוד אין פעולות ביומן.'), pager(r, p => auditView(view, p)) || '');
 }
 
 const view = el('div', { class: 'app-main', role: 'tabpanel', id: 'panel' });
 const r = await api('GET', '/api/me');
 if (r.ok && r.user.permissions.includes('users.view')) {
   me = r.user;
-  const tabs = [me.permissions.includes('events.view') && ['משחקים', v => gamesTab(v, me)], ['חברות', membersView], me.permissions.includes('messages.send') && ['הודעות', v => messagesTab(v)], me.permissions.includes('reports.view') && ['דוחות', v => reportsTab(v, me)], me.permissions.includes('content.edit') && ['תוכן האתר', v => contentTab(v)], me.permissions.includes('users.contact') && ['כדורגל', interestView], me.permissions.includes('audit.view') && ['יומן פעולות', v => auditView(v)]].filter(Boolean).map(([label, fn]) =>
+  const tabs = [me.permissions.includes('events.view') && ['משחקים', v => gamesTab(v, me)], ['חברות', membersView], me.permissions.includes('messages.send') && ['הודעות', v => messagesTab(v)], me.permissions.includes('reports.view') && ['דוחות', v => reportsTab(v, me)], me.permissions.includes('content.edit') && ['תוכן האתר', v => contentTab(v)], me.permissions.includes('users.contact') && ['כדורגל', interestView], me.permissions.includes('settings.edit') && ['הגדרות', v => settingsTab(v)], me.permissions.includes('audit.view') && ['יומן פעולות', v => auditView(v)]].filter(Boolean).map(([label, fn]) =>
     el('button', { class: 'tab', type: 'button', role: 'tab', 'aria-controls': 'panel', on: { click: e => pick(e.currentTarget, fn) } }, label));
   const pick = (b, fn) => { tabs.forEach(t => t.setAttribute('aria-selected', String(t === b)));
     const page = el('div', { class: 'app-main' }); // a slow answer for the previous tab lands in its own, detached page

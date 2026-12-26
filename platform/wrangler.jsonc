@@ -43,7 +43,7 @@
       // Per-branch previews do not inherit vars, so they are declared again here.
       "previews": { "vars": { "APP_ENV": "preview" } }
     },
-    // Deployed as "opencourt-production". Uses the live Google Sheets sign-up service.
+    // Deployed as "opencourt-production". Before the first deploy it needs its own database here (DEPLOYMENT.md).
     "production": {
       "assets": {
         "directory": "./dist/production",

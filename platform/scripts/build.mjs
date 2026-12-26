@@ -2,8 +2,8 @@
 //
 // The website source stays at the repository root, where GitHub Pages and the
 // "update the site with AI" workflow already use it. This script only copies it.
-//   production           byte-for-byte copy, uses the live Google Sheets sign-up service
-//   staging, development same site, but every sign-up call goes to our own /api/games/exec
+// Every target sends sign-ups to our own /api/games/exec. The Google Sheets service is used only by
+// the copy that GitHub Pages serves directly from the repository root.
 import { createHash } from 'node:crypto';
 import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -48,12 +48,12 @@ export function headersFile(target, hashes) {
   const live = target === 'production';
   const csp = [
     "default-src 'self'",
-    `script-src 'self' ${[...new Set(hashes)].join(' ')}`.trim(),
+    `script-src 'self' https://challenges.cloudflare.com ${[...new Set(hashes)].join(' ')}`.trim(),
+    'frame-src https://challenges.cloudflare.com', // the robot check
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com",
     "img-src 'self' data:",
-    // Outside production the browser itself refuses to contact the live sign-up service.
-    `connect-src 'self'${live ? ' https://script.google.com https://script.googleusercontent.com' : ''}`,
+    "connect-src 'self'", // the browser itself refuses to contact the Google service
     "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'"
   ].join('; ');
   return ['/*',
@@ -76,7 +76,7 @@ export async function build(target, { root = path.resolve(PLATFORM, '..'), out =
   }
   await cp(path.join(PLATFORM, 'static'), out, { recursive: true, force: false });
 
-  if (target !== 'production') {
+  {
     const htmlPath = path.join(out, 'index.html'), jsPath = path.join(out, 'js/app.js');
     const own = useOwnApi({ html: await readFile(htmlPath, 'utf8'), appJs: await readFile(jsPath, 'utf8') });
     await writeFile(htmlPath, own.html);
@@ -87,7 +87,7 @@ export async function build(target, { root = path.resolve(PLATFORM, '..'), out =
   for (const rel of await readdir(out, { recursive: true })) {
     if (!/\.(html|js)$/.test(rel)) continue;
     const text = await readFile(path.join(out, rel), 'utf8');
-    if (target !== 'production' && text.match(LIVE_API)) throw new Error(`${rel} still points at the live sign-up service`);
+    if (text.match(LIVE_API)) throw new Error(`${rel} still points at the live sign-up service`);
     if (rel.endsWith('.html')) { assertNoInlineHandlers(text, rel); hashes.push(...inlineScriptHashes(text)); }
   }
   await writeFile(path.join(out, '_headers'), headersFile(target, hashes));

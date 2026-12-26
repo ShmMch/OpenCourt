@@ -8,6 +8,9 @@ export type Env = {
   GOOGLE_CLIENT_SECRET?: string;
   /** Google address that becomes the first super administrator. Ignored once one exists. */
   BOOTSTRAP_ADMIN_EMAIL?: string;
+  /** Robot check. Both are needed. */
+  TURNSTILE_SITE_KEY?: string;
+  TURNSTILE_SECRET?: string;
   AUTH_LIMITER?: RateLimit;
   API_LIMITER?: RateLimit;
 };

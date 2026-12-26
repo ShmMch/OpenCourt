@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
+import { isHuman, NOT_HUMAN, siteKey } from './human';
 import { allow, csv, fail, limit, nameField, phoneField, readBody, sameOrigin, type App } from './http';
 import { hashToken } from './registrations';
 
@@ -9,7 +10,7 @@ interest.use(sameOrigin, limit('API_LIMITER', 'interest'));
 
 const Body = z.discriminatedUnion('action', [
   z.object({ action: z.literal('status'), token: z.string().max(200).nullable() }),
-  z.object({ action: z.literal('join'), name: z.string().max(60), phone: z.string().max(25), website: z.string().max(200).optional() }),
+  z.object({ action: z.literal('join'), name: z.string().max(60), phone: z.string().max(25), website: z.string().max(200).optional(), turnstile: z.string().max(2048).optional() }),
   z.object({ action: z.literal('leave'), token: z.string().max(200) })
 ]);
 const total = async (db: D1Database) => (await db.prepare("SELECT count(*) AS n FROM interests WHERE topic = 'football'").first<{ n: number }>())!.n;
@@ -21,7 +22,7 @@ interest.post('/', async c => {
   if (!b) return fail(c, 400, 'invalid', 'הבקשה לא תקינה.');
   if (b.action === 'status') {
     const mine = b.token && await db.prepare('SELECT 1 FROM interests WHERE token_hash = ?').bind(await hashToken(b.token)).first();
-    return c.json({ ok: true, count: await total(db), mine: !!mine });
+    return c.json({ ok: true, count: await total(db), mine: !!mine, turnstile: siteKey(c.env) });
   }
   if (b.action === 'leave') {
     await db.prepare('DELETE FROM interests WHERE token_hash = ?').bind(await hashToken(b.token)).run();
@@ -33,6 +34,7 @@ interest.post('/', async c => {
   const name = nameField.safeParse(b.name), phone = phoneField.safeParse(b.phone);
   if (!name.success) return fail(c, 400, 'name', 'נא להזין שם.');
   if (!phone.success || !phone.data) return fail(c, 400, 'phone', 'נא להזין מספר נייד ישראלי, למשל 050-1234567.');
+  if (!(await isHuman(c, b.turnstile, 'interest'))) return fail(c, 403, 'robot', NOT_HUMAN);
   const token = [...crypto.getRandomValues(new Uint8Array(24))].map(x => x.toString(16).padStart(2, '0')).join('');
   const res = await db.prepare("INSERT INTO interests (id, topic, name, phone, token_hash, created_at) VALUES (?, 'football', ?, ?, ?, ?) ON CONFLICT DO NOTHING")
     .bind(crypto.randomUUID(), name.data, phone.data, await hashToken(token), new Date().toISOString()).run();

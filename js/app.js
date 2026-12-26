@@ -108,6 +108,28 @@ const regCancelBy = w => w.getTime() - CANCEL_MINUTES * 60e3;
 
 const API_URL = 'https://script.google.com/macros/s/AKfycby-n0GOgBIXnkZxdzoNK-PX64YsEfepNFMj40npoXDw3eodjcLbqacyT3pjpxeOz82m3w/exec';
 
+// בדיקה שזה לא רובוט (Cloudflare Turnstile). פועלת רק כשהשרת שולח מפתח, ובדרך כלל בלי שרואים אותה.
+let robotScript = null;
+function makeRobotCheck(box, action) {
+  let key = null, id = null, token = '', failed = false, waiting = [];
+  const settle = t => { token = t; failed = !t; waiting.splice(0).forEach(f => f(t)); };
+  return {
+    start(siteKey) {
+      if (!siteKey || key) return;
+      key = siteKey; failed = false;
+      robotScript = robotScript || new Promise((ok, no) => {
+        const s = el('script'); s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'; s.onload = ok; s.onerror = no; document.head.append(s);
+      });
+      robotScript.then(() => {
+        id = turnstile.render(box, { sitekey: key, action, language: 'he', appearance: 'interaction-only', callback: settle, 'expired-callback': () => { token = ''; }, 'error-callback': () => { settle(''); return true; } });
+      }).catch(() => { robotScript = null; key = null; settle(''); });
+    },
+    // כל אישור טוב לשליחה אחת. אם הוא עוד לא מוכן, מחכים לו עד 20 שניות.
+    token() { return token || !key || failed ? Promise.resolve(token) : new Promise(ok => { waiting.push(ok); setTimeout(() => ok(token), 20e3); }); },
+    reset() { token = ''; failed = false; if (id !== null) turnstile.reset(id); }
+  };
+}
+
 (function nextGame() {
   const box = document.getElementById('game-box');
   if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(API_URL)) { showGameFallback(); return; } // עדיין לא חובר
@@ -247,7 +269,8 @@ const API_URL = 'https://script.google.com/macros/s/AKfycby-n0GOgBIXnkZxdzoNK-PX
     const row = el('div', 'dlg-row'); row.append(nameL, phoneL);
     f.append(h, sub, row, terms, okL);
     if (withHoneypot) f.append(hp);
-    f.append(msg, btns, priv);
+    const robotBox = el('div'), robot = makeRobotCheck(robotBox, 'signup');
+    f.append(robotBox, msg, btns, priv);
     d.append(f); document.body.append(d);
     d.addEventListener('click', e => { if (e.target === d) d.close(); }); // click on the backdrop closes
     f.addEventListener('submit', async e => {
@@ -258,15 +281,17 @@ const API_URL = 'https://script.google.com/macros/s/AKfycby-n0GOgBIXnkZxdzoNK-PX
       if (!ok.checked) { msg.textContent = 'כדי להירשם צריך לאשר את הצהרת הבריאות והאחריות.'; ok.focus(); return; }
       go.disabled = true; go.textContent = 'רגע…';
       try {
-        const err = await onSubmit({ name: nm, phone: ph, website: hp.value, key: f.gameKey() });
+        const err = await onSubmit({ name: nm, phone: ph, website: hp.value, key: f.gameKey(), robot: await robot.token() });
         if (err) msg.textContent = err;
         else d.close();
       } catch (x) { msg.textContent = 'אין חיבור כרגע. נסי שוב בעוד רגע.'; }
+      robot.reset();
       go.disabled = false; go.textContent = 'אישור והרשמה';
     });
     f.gameKey = () => d.dataset.key;
     return {
       open(line, full, another, key) {
+        robot.start(st && st.turnstile);
         d.dataset.key = key || '';
         sub.textContent = line; h.textContent = another ? 'הרשמה של בת נוספת' : full ? 'הרשמה לרשימת ההמתנה' : 'הרשמה למשחק';
         msg.textContent = ''; ok.checked = false;
@@ -280,9 +305,9 @@ const API_URL = 'https://script.google.com/macros/s/AKfycby-n0GOgBIXnkZxdzoNK-PX
 
   const hhmm = w => String(w.getHours()).padStart(2, '0') + ':' + String(w.getMinutes()).padStart(2, '0');
   const gameLine = (w, g) => w ? dayName(w) + ', ' + w.getDate() + ' ' + months[w.getMonth()] + ' · ' + hhmm(w) + (g && g.place ? ' · ' + g.place : '') : '';
-  const dlg = makeSignupDialog(async ({ name, phone, website, key }) => {
+  const dlg = makeSignupDialog(async ({ name, phone, website, key, robot }) => {
     // אין יותר הסעות: השדות נשלחים ריקים כדי שהסקריפט ימשיך לעבוד בלי שינוי
-    const r = await post({ action: 'signup', key, name, phone, ride: false, pickup: '', lat: null, lng: null, consent: true, website });
+    const r = await post({ action: 'signup', key, name, phone, ride: false, pickup: '', lat: null, lng: null, consent: true, website, ...(robot ? { turnstile: robot } : {}) });
     if (!r.ok) return r.message || 'ההרשמה לא הצליחה.';
     if (r.token) {
       mineList.push({ key: r.key, token: r.token, name, phone, mine: r.mine }); store.save(mineList);
