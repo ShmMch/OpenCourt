@@ -28,6 +28,8 @@ describe('who may do what', () => {
     ['POST', '/api/admin/registrations/:r/mark', { paid: true }, ['admin', 'super']],
     ['GET', '/api/admin/events/:e/people.csv', undefined, ['admin', 'super']],
     ['POST', '/api/admin/events', body(), ['admin', 'super']],
+    ['POST', '/api/admin/events/bulk-edit', { ...body(300), ids: ['x'] }, ['admin', 'super']],
+    ['POST', '/api/admin/events/bulk-delete', { ids: ['x'] }, ['admin', 'super']],
     ['DELETE', '/api/admin/events/:d', undefined, ['admin', 'super']],
     ['PATCH', '/api/admin/events/:e', body(21), ['admin', 'super']],
     ['POST', '/api/admin/events/:e/people', { name: 'נוספה', phone: '' }, ['admin', 'super']],
@@ -66,7 +68,8 @@ describe('who may do what', () => {
       await t.db.prepare("INSERT OR IGNORE INTO announcements (id, audience, body, created_at) VALUES (?, 'all', 'x', '')").bind(i).run();
       const path = url.replace(':m', i).replace(':i', i).replace(':d', d).replace(':e', e).replace(':r', ppl[0].id).replace(':w', ppl[2].id).replace(':u', other.id).replace(':p', p);
       const r = await call(actor?.cookie ?? null, method, path, method === 'PATCH' ? { ...b as object, capacity: 2, minPlayers: 2, fixedQuota: 0 } : b);
-      expect(r.status, `${method} ${url} ${JSON.stringify(b)}`).toBe(role === 'nobody' ? 401 : allowed.includes(role) ? 200 : 403);
+      const good = url.includes('/bulk-') ? 409 : 200; // allowed in, but "x" is no game
+      expect(r.status, `${method} ${url} ${JSON.stringify(b)}`).toBe(role === 'nobody' ? 401 : allowed.includes(role) ? good : 403);
     }
   }, 60_000);
   it('a moderator sees names but no phone numbers', async () => {
@@ -241,6 +244,25 @@ describe('weekly games', () => {
     expect(await state(plain)).toBe('draft');
     await publishDue(t.db, hours(1000 - 167).toISOString());
     expect(await state(ids[2]!)).toBe('published');
+  });
+  it('all unpublished weeks move together across the clock change; published weeks stay', async () => {
+    const a = await addUser(t.db, 'admin'), ids = await weekly(a.cookie, 0, 20, { startsAt: '2030-01-06T20:00' }); // Sundays
+    await call(a.cookie, 'POST', `/api/admin/events/${ids[0]}/state`, { state: 'published' });
+    const r = await json(call(a.cookie, 'POST', '/api/admin/events/bulk-edit', { ...body(0, { startsAt: '2030-01-14T21:15', capacity: 14, title: 'חדש' }), ids })); // the first unpublished: 13 January
+    expect(r).toEqual({ ok: true, changed: 19 });
+    const { results } = await t.db.prepare('SELECT * FROM events ORDER BY starts_at').all<any>();
+    expect(results.map(e => local(new Date(e.starts_at))).slice(0, 3)).toEqual(['2030-01-06T20:00', '2030-01-14T21:15', '2030-01-21T21:15']);
+    expect(new Set(results.slice(1).map(e => `${wall(e.starts_at)} ${e.capacity} ${e.title}`))).toEqual(new Set(['21:15 14 חדש']));
+    expect(results[0].capacity).toBe(12);
+    expect(Date.parse(results[5].starts_at) - Date.parse(results[5].publish_at)).toBe(7 * 86400e3);
+  });
+  it('all unpublished weeks are deleted together; the list shows more than fifty games', async () => {
+    const a = await addUser(t.db, 'admin'), ids = [...await weekly(a.cookie, 100, 26), ...await weekly(a.cookie, 102, 26)];
+    expect((await json(call(a.cookie, 'GET', '/api/admin/events'))).events).toHaveLength(52);
+    expect(await json(call(a.cookie, 'POST', '/api/admin/events/bulk-delete', { ids: ids.slice(0, 26) }))).toEqual({ ok: true, changed: 25 });
+    expect((await json(call(a.cookie, 'GET', '/api/admin/events'))).events).toHaveLength(27);
+    expect((await call(a.cookie, 'POST', '/api/admin/events/bulk-delete', { ids: [ids[0]] })).status).toBe(409);
+    expect((await json(call(a.cookie, 'GET', '/api/admin/audit'))).entries.filter((x: any) => x.action === 'event.created')).toHaveLength(2); // one line for each weekly game
   });
   it.each([0, 27, 1.5, 'x'])('refuses %s weeks', async weeks => {
     const a = await addUser(t.db, 'admin');

@@ -6,7 +6,7 @@ import { can } from './permissions';
 import {
   cancel, cancelEvent, counts, FIXED_LIMIT, getEvent, getRegistration, notifyChanged, promote, publishDue, register, reserveFixed, reserveUpcoming, settleEvent, type Event, type Registration
 } from './registrations';
-import { addMonths, addWeeks, hoursBefore, israelToUtc } from './time';
+import { addMonths, addWeeks, hoursBefore, israelToUtc, shiftLike } from './time';
 import { getUser } from './users';
 
 /** Mounted under /api/admin, after sign-in and "users.view" were checked. */
@@ -53,23 +53,55 @@ const view = (e: Event, n: { count: number; waiting: number }, now: string) => (
 
 eventsAdmin.get('/events', allow('events.view'), async c => {
   const past = c.req.query('past') === '1', now = nowIso(), db = c.env.DB!;
-  const { results } = await db.prepare(`SELECT * FROM events WHERE ends_at ${past ? '<=' : '>'} ? ORDER BY starts_at ${past ? 'DESC' : ''} LIMIT 50`).bind(now).all<Event>();
-  const n = await counts(db, results.map(e => e.id));
-  return c.json({ ok: true, events: results.map(e => view(e, n.get(e.id)!, now)) });
+  const taken = (s: string) => `(SELECT count(*) FROM registrations WHERE event_id = events.id AND status = '${s}')`;
+  const { results } = await db.prepare(`SELECT *, ${taken('confirmed')} AS count, ${taken('waiting')} AS waiting FROM events
+    WHERE ends_at ${past ? '<=' : '>'} ? ORDER BY starts_at ${past ? 'DESC LIMIT 50' : 'LIMIT 300'}`).bind(now).all<Event & { count: number; waiting: number }>();
+  return c.json({ ok: true, events: results.map(e => view(e, { count: e.count, waiting: e.waiting }, now)) });
 });
 
 eventsAdmin.post('/events', allow('events.manage'), async c => {
   const b = await readBody(c, NewEvents);
   if (!b) return fail(c, 400, 'invalid', 'כדאי לבדוק את הפרטים: תאריך, מספר מקומות, זמני ההרשמה ומספר השבועות (עד 26).');
   const db = c.env.DB!, ids: string[] = [];
-  await db.batch(Array.from({ length: b.weeks }, (_, i) => {
+  const inserts = Array.from({ length: b.weeks }, (_, i) => {
     const startsAt = addWeeks(b.startsAt, i), id = crypto.randomUUID();
     const cols = { ...columns({ ...b, startsAt }), publish_at: b.weeks > 1 ? hoursBefore(startsAt, PUBLISH_HOURS) : null }, keys = Object.keys(cols);
     ids.push(id);
-    return [db.prepare(`INSERT INTO events (id, ${keys.join(', ')}) VALUES (?${', ?'.repeat(keys.length)})`).bind(id, ...Object.values(cols)), log(c, 'event.created', id)];
-  }).flat());
+    return db.prepare(`INSERT INTO events (id, ${keys.join(', ')}) VALUES (?${', ?'.repeat(keys.length)})`).bind(id, ...Object.values(cols));
+  });
+  await db.batch([...inserts, log(c, 'event.created', ids[0]!, b.weeks > 1 ? { weeks: b.weeks } : {})]);
   if (b.weeks > 1) await publishDue(db, nowIso());
   return c.json({ ok: true, id: ids[0], ids });
+});
+
+// A weekly game is edited or removed as a whole. Only weeks that nobody has seen yet change here: published ones have players.
+const Ids = z.array(z.string().max(64)).min(1).max(60);
+const drafts = async (db: D1Database, ids: string[]) => (await db.prepare(`SELECT * FROM events WHERE state = 'draft' AND id IN (SELECT value FROM json_each(?))
+  AND NOT EXISTS (SELECT 1 FROM registrations WHERE event_id = events.id) ORDER BY starts_at`).bind(JSON.stringify(ids)).all<Event>()).results;
+
+eventsAdmin.post('/events/bulk-edit', allow('events.manage'), async c => {
+  const b = await readBody(c, Fields.extend({ ids: Ids }).refine(consistent));
+  if (!b) return fail(c, 400, 'invalid', 'כדאי לבדוק את הפרטים: תאריך, מספר מקומות וזמני ההרשמה.');
+  const db = c.env.DB!, now = nowIso(), list = await drafts(db, b.ids), first = list[0];
+  if (!first) return fail(c, 409, 'conflict', 'אין שבועות שעוד לא פורסמו.');
+  await db.batch([...list.map(e => {
+    const startsAt = shiftLike(e.starts_at, first.starts_at, b.startsAt), cols = { ...columns({ ...b, startsAt }), publish_at: e.publish_at && hoursBefore(startsAt, PUBLISH_HOURS), updated_at: now };
+    return db.prepare(`UPDATE events SET ${Object.keys(cols).map(k => `${k} = ?`).join(', ')} WHERE id = ? AND state = 'draft'`).bind(...Object.values(cols), e.id);
+  }), log(c, 'series.edited', first.id, { weeks: list.length })]);
+  await publishDue(db, now);
+  return c.json({ ok: true, changed: list.length });
+});
+
+eventsAdmin.post('/events/bulk-delete', allow('events.manage'), async c => {
+  const b = await readBody(c, z.object({ ids: Ids }));
+  if (!b) return fail(c, 400, 'invalid', 'הבקשה לא תקינה.');
+  const db = c.env.DB!, list = await drafts(db, b.ids), first = list[0];
+  if (!first) return fail(c, 409, 'conflict', 'אין שבועות שעוד לא פורסמו.');
+  const [del] = await db.batch([
+    db.prepare("DELETE FROM events WHERE state = 'draft' AND id IN (SELECT value FROM json_each(?)) AND NOT EXISTS (SELECT 1 FROM registrations WHERE event_id = events.id)").bind(JSON.stringify(list.map(e => e.id))),
+    log(c, 'series.deleted', first.id, { weeks: list.length, title: first.title, startsAt: first.starts_at })
+  ]);
+  return c.json({ ok: true, changed: del!.meta.changes });
 });
 
 async function event(c: Context<App>): Promise<Event | Response> {
