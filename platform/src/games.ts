@@ -2,12 +2,14 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { demo } from './demo';
 import { isHuman, NOT_HUMAN, siteKey } from './human';
-import { fail, limit, nameField, phoneField, readBody, sameOrigin, type App } from './http';
+import { fail, limit, nameField, phoneField, readBody, sameOrigin, visitor, type App } from './http';
 import { cancel, counts, hashToken, positions, register, type Event, type RegisterResult } from './registrations';
 
 export const REASONS: Record<Exclude<RegisterResult, { ok: true }>['reason'], string> = {
   missing: 'המשחק לא נמצא.', cancelled: 'המשחק בוטל.', closed: 'ההרשמה כבר נסגרה.',
-  early: 'ההרשמה עוד לא נפתחה.', duplicate: 'כבר יש הרשמה כזו למשחק.'
+  early: 'ההרשמה עוד לא נפתחה.', duplicate: 'כבר יש הרשמה כזו למשחק. אם נרשמת דרך החשבון, היא מופיעה בעמוד "החשבון שלי".',
+  guest_twin: 'כבר יש הרשמה עם השם והטלפון שלך, שנעשתה בדף הבית. כדי להירשם דרך החשבון, קודם צריך לבטל אותה שם.',
+  too_many: 'כבר נרשמו למשחק הזה ארבע שחקניות עם מספר הטלפון הזה. שחקנית נוספת צריכה להירשם עם הטלפון שלה.'
 };
 
 /** One line about the current stage, or nothing when the card already says it all. */
@@ -49,11 +51,14 @@ games.post('/exec', async (c, next) => {
       const pos = results.length ? await positions(db, ids) : new Map();
       for (const r of results) mineMap[hashes.get(r.token_hash)!] = pos.get(r.id)?.pos ?? null;
     }
+    const who = await visitor(c), places = who && ids.length ? (await db.prepare(`SELECT event_id, status FROM registrations WHERE user_id = ? AND status <> 'cancelled' AND event_id IN (${ids.map(() => '?').join(',')})`)
+      .bind(who.id, ...ids).all<{ event_id: string; status: string }>()).results : [];
     return c.json({
-      ok: true, mineMap, turnstile: siteKey(c.env),
+      ok: true, mineMap, ...(who ? { member: true } : {}), turnstile: siteKey(c.env),
       games: events.map(e => ({
         key: e.id, title: e.title, place: e.place, mapUrl: e.map_url, when: e.starts_at, max: e.capacity, min: e.min_players, openAt: e.opens_at,
-        closeAt: e.closes_at, cancelBy: e.closes_at, cancelled: e.state === 'cancelled', stage: stage(e, now), ...n.get(e.id)
+        closeAt: e.closes_at, cancelBy: e.closes_at, cancelled: e.state === 'cancelled', stage: stage(e, now), ...n.get(e.id),
+        ...(who ? { member: places.find(p => p.event_id === e.id)?.status ?? null } : {})
       }))
     });
   }

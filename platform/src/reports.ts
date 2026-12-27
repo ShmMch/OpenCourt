@@ -39,10 +39,10 @@ reports.get('/', async c => {
   const db = c.env.DB!, now = new Date().toISOString(), rows = await games(db, p.from, p.to), held = rows.filter(r => r.state === 'published');
   const sum = (f: (r: Row) => number) => held.reduce((n, r) => n + f(r), 0);
   const more = (await db.prepare(`SELECT
-      (SELECT count(DISTINCT coalesce(r.user_id, r.phone || '|' || r.name, r.id)) FROM registrations r JOIN events e ON e.id = r.event_id
+      (SELECT count(DISTINCT coalesce(r.user_id, r.person_key, r.phone || '|' || r.name, r.id)) FROM registrations r JOIN events e ON e.id = r.event_id
         WHERE r.status = 'confirmed' AND e.state = 'published' AND e.ends_at <= ?3 AND e.starts_at >= ?1 AND e.starts_at < ?2) AS people,
-      (SELECT coalesce(sum(price), 0) FROM passes WHERE paid_at >= ?1 AND paid_at < ?2) AS passIncome,
-      (SELECT count(*) FROM passes WHERE paid_at >= ?1 AND paid_at < ?2) AS passesPaid,
+      (SELECT coalesce(sum(price), 0) FROM passes WHERE paid_at >= ?1 AND paid_at < ?2) + (SELECT coalesce(sum(amount), 0) FROM past_payments WHERE paid_at >= ?1 AND paid_at < ?2) AS passIncome,
+      (SELECT count(*) FROM passes WHERE paid_at >= ?1 AND paid_at < ?2) + (SELECT count(*) FROM past_payments WHERE paid_at >= ?1 AND paid_at < ?2) AS passesPaid,
       (SELECT count(*) FROM passes WHERE status = 'active' AND expires_at > ?3) AS activePasses,
       (SELECT count(*) FROM passes WHERE status <> 'ended' AND expires_at > ?3 AND paid_at IS NULL) AS unpaidPasses,
       (SELECT count(*) FROM users WHERE status = 'active' AND created_at >= ?1 AND created_at < ?2) AS newMembers`)

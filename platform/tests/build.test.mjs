@@ -42,3 +42,9 @@ describe('guards', () => {
     await expect(build('prod')).rejects.toThrow(/Unknown target/);
   });
 });
+
+it('every script of the pages can be read by the browser', async () => {
+  const { execFileSync } = await import('node:child_process');
+  for (const [dir, module] of [['js', false], ['app', true]]) for (const f of (await readdir(path.join(out.production, dir))).filter(f => f.endsWith('.js')))
+    execFileSync(process.execPath, module ? ['--check', '--input-type=module'] : ['--check', path.join(out.production, dir, f)], module ? { input: await readFile(path.join(out.production, dir, f)), stdio: ['pipe', 'ignore', 'pipe'] } : {});
+});

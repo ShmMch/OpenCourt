@@ -30,6 +30,15 @@ export const limit = (name: 'AUTH_LIMITER' | 'API_LIMITER', use: string): Middle
 };
 
 /** Loads the signed-in user fresh from the database, so role and status changes apply immediately. */
+/** The member behind a public page, if any. Costs nothing for visitors without a session. */
+export async function visitor(c: Context<App>): Promise<User | null> {
+  if (!accountsReady(c.env) || !/session_token=/.test(c.req.header('cookie') ?? '')) return null;
+  const { getAuth } = await import('./auth');
+  const s = await getAuth(c.env as AccountsEnv, new URL(c.req.url).origin).api.getSession({ headers: c.req.raw.headers });
+  const user = s && (await getUser(c.env.DB!, s.user.id));
+  return user && user.status !== 'suspended' ? user : null;
+}
+
 export const requireUser: MiddlewareHandler<App> = async (c, next) => {
   const env = c.env as AccountsEnv;
   // Most visitors have no session: answer them without loading the auth library.

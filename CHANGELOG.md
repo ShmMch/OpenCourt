@@ -25,7 +25,12 @@
 - Unit, API and browser tests, run by GitHub Actions
 - Project documentation
 
+### Fixed
+- Sixteen problems found by an independent review; each has a test in `platform/tests/review.test.ts`. Among them: changing all weeks could move them by a week, a member could take two places, a pass was not used when staff added its owner, a finished fixed member could not renew
+
 ### Changed
+- A fixed member placed late, or anyone registered to a game that was moved, may cancel without losing an entry
+- Freezing or ending a pass, or suspending a member, frees her coming places
 - A weekly game is one row in the administration area. All weeks that are not published yet can be changed or deleted together, and creating them is one line in the log
 - The production build uses our own server. Only GitHub Pages still uses Google Sheets
 - The orange of the waiting-list button is slightly darker, so that its white text is readable

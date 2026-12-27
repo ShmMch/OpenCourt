@@ -8,11 +8,13 @@ export type Event = {
 export type Registration = {
   seq: number; id: string; event_id: string; user_id: string | null; name: string; phone: string | null; track: 'single' | 'flex' | 'fixed';
   pass_id: string | null; status: 'confirmed' | 'waiting' | 'cancelled'; promoted_at: string | null; cancelled_at: string | null;
-  attendance: 'present' | 'absent' | null; paid: number; created_at: string;
+  attendance: 'present' | 'absent' | null; paid: number; free_cancel: number; created_at: string;
 };
 type Db = D1Database;
 
 export const FIXED_LIMIT = 8;
+export const PER_PHONE = 4; // guests with one phone number in one game: a family, not a whole game
+const PHONE_COUNT = "(SELECT count(*) FROM registrations WHERE event_id = ?7 AND phone = ?4 AND status <> 'cancelled')";
 export const getEvent = (db: Db, id: string) => db.prepare('SELECT * FROM events WHERE id = ?').bind(id).first<Event>();
 export const getRegistration = (db: Db, id: string) => db.prepare('SELECT * FROM registrations WHERE id = ?').bind(id).first<Registration>();
 
@@ -62,7 +64,7 @@ function takeEntries(db: Db, eventId: string, now: string) {
 }
 
 export type Person = { userId: string | null; name: string; phone: string | null; tokenHash: string | null };
-export type RegisterResult = { ok: true; id: string } | { ok: false; reason: 'missing' | 'cancelled' | 'early' | 'closed' | 'duplicate' };
+export type RegisterResult = { ok: true; id: string } | { ok: false; reason: 'missing' | 'cancelled' | 'early' | 'closed' | 'duplicate' | 'guest_twin' | 'too_many' };
 
 /**
  * Members with a valid pass register from flex_opens_at, everyone else from opens_at.
@@ -78,6 +80,7 @@ export async function register(db: Db, eventId: string, who: Person, now: string
         SELECT p.id FROM passes p WHERE p.user_id = ?2 AND ${VALID_PASS} AND ${BALANCE} > 0 ORDER BY p.expires_at LIMIT 1)
       WHERE e.id = ?7 AND e.state = 'published' AND (?8 = 1 AND ?6 < e.ends_at
         OR ?6 >= CASE WHEN p.id IS NULL THEN e.opens_at ELSE e.flex_opens_at END AND ?6 < e.closes_at)
+        AND (?8 = 1 OR ?2 IS NOT NULL OR ${PHONE_COUNT} < ${PER_PHONE})
       ON CONFLICT DO NOTHING`).bind(id, who.userId, who.name, who.phone, who.tokenHash, now, eventId, byStaff ? 1 : 0),
     ...takeEntries(db, eventId, now)
   ]);
@@ -86,14 +89,17 @@ export async function register(db: Db, eventId: string, who: Person, now: string
   if (!e || e.state === 'draft') return { ok: false, reason: 'missing' };
   if (e.state === 'cancelled') return { ok: false, reason: 'cancelled' };
   if (now >= (byStaff ? e.ends_at : e.closes_at)) return { ok: false, reason: 'closed' };
-  const twin = await db.prepare("SELECT 1 FROM registrations WHERE event_id = ?1 AND status <> 'cancelled' AND (user_id = ?2 OR (phone = ?3 AND name = ?4))")
-    .bind(eventId, who.userId, who.phone, who.name).first();
-  return { ok: false, reason: twin ? 'duplicate' : 'early' };
+  const twin = await db.prepare("SELECT user_id FROM registrations WHERE event_id = ?1 AND status <> 'cancelled' AND (user_id = ?2 OR (phone = ?3 AND name = ?4)) ORDER BY user_id IS NULL")
+    .bind(eventId, who.userId, who.phone, who.name).first<{ user_id: string | null }>();
+  if (twin) return { ok: false, reason: who.userId && !twin.user_id ? 'guest_twin' : 'duplicate' };
+  if (!who.userId && !byStaff && now >= e.opens_at) return { ok: false, reason: 'too_many' };
+  return { ok: false, reason: 'early' };
 }
 
 /**
  * Cancel and give the place to the next in line.
- * The entry comes back until free_cancel_until, or later for someone promoted after that time, who never had a chance to cancel.
+ * The entry comes back until free_cancel_until, or later for someone who had no chance to cancel in time: promoted or placed
+ * after it, or registered to a game that was then moved.
  */
 export async function cancel(db: Db, registrationId: string, eventId: string, now: string, byStaff: false | 'keep' | 'return' = false): Promise<boolean> {
   const [update] = await db.batch([
@@ -104,7 +110,7 @@ export async function cancel(db: Db, registrationId: string, eventId: string, no
       SELECT ${NEW_ID}, u.pass_id, r.id, 1, 'returned', ?2 FROM registrations r JOIN events e ON e.id = r.event_id
         JOIN pass_entries u ON u.registration_id = r.id AND u.reason = 'used'
       WHERE r.id = ?1 AND r.status = 'cancelled' AND r.cancelled_at = ?2
-        AND (?3 = 1 OR ?2 <= e.free_cancel_until OR r.promoted_at > e.free_cancel_until)
+        AND (?3 = 1 OR ?2 <= e.free_cancel_until OR r.promoted_at > e.free_cancel_until OR r.free_cancel = 1)
       ON CONFLICT DO NOTHING`).bind(registrationId, now, byStaff === 'return' ? 1 : 0),
     ...settle(db, eventId, now)
   ]);
@@ -122,14 +128,18 @@ export async function promote(db: Db, registrationId: string, eventId: string, n
   return update!.meta.changes >= 1;
 }
 
-/** Reserve places for the fixed track, oldest pass first. Someone who already cancelled this game is not added again. */
+/**
+ * Reserve places for the fixed track, oldest pass first. Someone who gave up this game is not added again.
+ * Placed after the time for free cancellation, she may still cancel freely.
+ */
 export async function reserveFixed(db: Db, eventId: string, now: string): Promise<void> {
   await db.batch([
-    db.prepare(`INSERT INTO registrations (id, event_id, user_id, name, phone, track, pass_id, status, created_at)
-      SELECT ${NEW_ID}, e.id, u.id, u.name, u.phone, 'fixed', p.id, 'confirmed', ?2
+    db.prepare(`INSERT INTO registrations (id, event_id, user_id, name, phone, track, pass_id, status, free_cancel, created_at)
+      SELECT ${NEW_ID}, e.id, u.id, u.name, u.phone, 'fixed', p.id, 'confirmed', ?2 > e.free_cancel_until, ?2
       FROM events e JOIN passes p ON p.kind = 'fixed' AND ${VALID_PASS} JOIN users u ON u.id = p.user_id AND u.status = 'active'
       WHERE e.id = ?1 AND e.state = 'published' AND e.closes_at > ?2 AND ${BALANCE} > 0 AND ${NOBODY_WAITING}
-        AND NOT EXISTS (SELECT 1 FROM registrations r WHERE r.event_id = e.id AND r.user_id = u.id)
+        AND NOT EXISTS (SELECT 1 FROM registrations r WHERE r.event_id = e.id AND r.user_id = u.id AND r.released = 0)
+        AND p.id = (SELECT p.id FROM passes p WHERE p.user_id = u.id AND p.kind = 'fixed' AND ${VALID_PASS} AND ${BALANCE} > 0 ORDER BY p.expires_at, p.id LIMIT 1)
       ORDER BY p.created_at, p.id
       LIMIT max(0, (SELECT min(e.fixed_quota - (SELECT count(*) FROM registrations WHERE event_id = e.id AND status = 'confirmed' AND track = 'fixed'),
         e.capacity - ${CONFIRMED}) FROM events e WHERE e.id = ?1))
@@ -138,10 +148,27 @@ export async function reserveFixed(db: Db, eventId: string, now: string): Promis
   ]);
 }
 
-/** The management cancels the game: every entry it used comes back, late cancellations included. */
+/** The management takes back future places of a member or of one pass. Entries return and the queue moves up. */
+export async function releasePlaces(db: Db, by: 'user_id' | 'pass_id', id: string, now: string): Promise<number> {
+  const { results } = await db.prepare(`SELECT r.id, r.event_id FROM registrations r JOIN events e ON e.id = r.event_id
+    WHERE r.${by} = ? AND r.status <> 'cancelled' AND e.state = 'published' AND e.starts_at > ?`).bind(id, now).all<{ id: string; event_id: string }>();
+  for (const r of results) {
+    await cancel(db, r.id, r.event_id, now, 'return');
+    await db.prepare('UPDATE registrations SET released = 1 WHERE id = ?').bind(r.id).run();
+  }
+  return results.length;
+}
+
+/** The game moved: whoever is already in may leave without losing an entry. */
+export const allowFreeCancel = (db: Db, eventId: string) => db.prepare("UPDATE registrations SET free_cancel = 1 WHERE event_id = ? AND status <> 'cancelled'").bind(eventId).run();
+
+/**
+ * The management cancels the game: every entry it used comes back, late cancellations included.
+ * Possible for two weeks after it, for a game that did not take place.
+ */
 export async function cancelEvent(db: Db, eventId: string, now: string): Promise<boolean> {
   const [update] = await db.batch([
-    db.prepare("UPDATE events SET state = 'cancelled', updated_at = ?2 WHERE id = ?1 AND state = 'published' AND ends_at > ?2").bind(eventId, now),
+    db.prepare("UPDATE events SET state = 'cancelled', updated_at = ?2 WHERE id = ?1 AND state = 'published' AND ends_at > ?3").bind(eventId, now, new Date(Date.parse(now) - 14 * 86400e3).toISOString()),
     db.prepare(`INSERT INTO pass_entries (id, pass_id, registration_id, delta, reason, created_at)
       SELECT ${NEW_ID}, u.pass_id, r.id, 1, 'returned', ?2 FROM registrations r JOIN events e ON e.id = r.event_id AND e.state = 'cancelled'
         JOIN pass_entries u ON u.registration_id = r.id AND u.reason = 'used'

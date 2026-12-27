@@ -39,15 +39,19 @@ No history moves from Google Sheets. The new site starts empty, and the sheet st
 2. Create the database `opencourt-production` and apply all files from `platform/migrations/`. Add it to `env.production` in `wrangler.jsonc`.
 3. Create a Turnstile widget for the domain. In Google, add a second OAuth client with the redirect address `https://opencourt.co.il/api/auth/callback/google`.
 4. Create the branch `production` and the Worker `opencourt-production`: as in section 1, with build command `npm run build:production`, deploy command `npx wrangler deploy --env production`, and **preview builds off**. Then add its secrets (section 6).
-5. `/api/health` must show `"env":"production"`, `"accounts":true` and `"robotCheck":true`. Without the robot check production refuses every sign-up.
-6. The owner signs in, becomes super administrator, appoints a second one, chooses when old details are deleted, creates the next games and downloads a first backup. Accounts from staging do not move.
+5. Connect `opencourt.co.il` to the Worker now, before anyone knows the address. Google sign-in and the robot check work only on the address they were registered for, so nothing below works on `workers.dev`.
+6. `https://opencourt.co.il/api/health` must show `"env":"production"`, `"accounts":true` and `"robotCheck":true`. Without the robot check production refuses every sign-up.
+7. The owner signs in, becomes super administrator, appoints a second one, chooses when old details are deleted, creates the next games and downloads a first backup. Accounts from staging do not move.
+8. Try a sign-up and a cancellation from a phone, with made-up details.
+9. Settle the Cloudflare plan. The free plan allows 10 ms of CPU for a request, and signing in with Google was measured at 50 to 75 ms. It has not failed on staging, but Cloudflare may refuse such requests. The paid plan costs 5 USD a month and is the owner's decision.
+10. Find out from the owner how sign-up is paused in the Google service, and check that the page then says so.
 
 **Switch, between two games, when no registration is open**
-1. Connect the domain to the Worker and try a sign-up and a cancellation from a phone.
-2. Replace the GitHub Pages site with a page that sends visitors to the new address. The old sign-up closes.
+1. Pause sign-up in the Google service. Pages that are already open keep talking to it, so changing the site is not enough.
+2. Point GitHub Pages at a separate branch, `gh-pages`, that holds only a page sending visitors to the new address. **Do not put that page in `main`:** the new site is built from the files in the root of `main`, and every later build would fail.
 3. Post the new address in the WhatsApp group.
 
-**If something goes wrong:** restore the GitHub Pages site. The Google service is not removed, so the old sign-up works again at once. Names registered on the new site must then be copied by hand from the player export.
+**If something goes wrong:** point GitHub Pages back at `main` and un-pause the Google service. The old sign-up then works again. Names registered on the new site must be copied by hand from the player export.
 
 Later releases: open a pull request from `main` to `production`, review staging, merge.
 

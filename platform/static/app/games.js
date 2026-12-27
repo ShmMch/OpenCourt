@@ -50,12 +50,12 @@ export function gamesTab(view, me) {
 
   /** One weekly game: its dates, and changes to all the weeks that are not published yet. */
   function weeksOf(events, note = '') {
-    const [e] = events, later = events.filter(x => x.phase === 'draft'), ids = later.map(x => x.id), msg = alertBox();
+    const [e] = events, later = events.filter(x => x.editable), ids = later.map(x => x.id), msg = alertBox();
     msg.textContent = note;
     view.replaceChildren(el('div', { class: 'row' }, button('לכל המשחקים', () => list())), el('section', { class: 'card' },
       el('h2', {}, e.title), el('p', {}, [rhythm(e), e.place, `עד ${dateOnly.format(new Date(events.at(-1).startsAt))}`].filter(Boolean).join(' · ')), msg,
       manage && later.length > 0 && el('p', { class: 'muted' }, `${later.length} שבועות עוד לא פורסמו. אפשר לשנות את כולם יחד. שבוע שכבר פורסם משנים בנפרד.`),
-      manage && later.length > 0 && el('div', { class: 'row' }, button('שינוי כל השבועות הבאים', () => form(toForm(later[0]), null, ids)),
+      manage && later.length > 0 && el('div', { class: 'row' }, button('שינוי כל השבועות הבאים', () => form(toForm(later[0]), null, ids, { id: later[0].id, startsAt: later[0].startsAt })),
         button('מחיקת כל השבועות הבאים', async () => {
           if (!confirm(`למחוק ${later.length} שבועות שעוד לא פורסמו? משחקים שכבר פורסמו יישארו.`)) return;
           const r = await api('POST', '/api/admin/events/bulk-delete', { ids });
@@ -65,7 +65,7 @@ export function gamesTab(view, me) {
         el('span', {}, x.phase === 'draft' ? 'עוד לא פורסם' : `${x.count} מתוך ${x.capacity}`))))));
   }
 
-  function form(v, id, ids) {
+  function form(v, id, ids, from) {
     const msg = alertBox(), inputs = {};
     const input = (key, label, props = {}) => field(label, inputs[key] = el('input', { value: v[key], ...props }));
     const num = (key, label, min, max) => input(key, label, { type: 'number', min, max, step: 'any', inputMode: 'decimal' });
@@ -92,15 +92,21 @@ export function gamesTab(view, me) {
         const body = { autoPromote: auto.checked, ...(weekly.checked ? { weeks: Number(weeks.value) } : {}) };
         if (weekly.checked && !(body.weeks >= 2)) { msg.textContent = 'כדי שהמשחק יחזור, צריך לבחור לפחות שבועיים.'; return; }
         for (const [k, i] of Object.entries(inputs)) body[k] = i.type === 'number' ? (i.value === '' ? null : Number(i.value)) : i.value.trim();
-        const r = ids ? await api('POST', '/api/admin/events/bulk-edit', { ...body, ids }) : await api(id ? 'PATCH' : 'POST', '/api/admin/events' + (id ? '/' + id : ''), body);
-        if (r.ok) await (weekly.checked || ids ? list() : open(id ?? r.id)); else msg.textContent = r.message;
+        const put = extra => ids ? api('POST', '/api/admin/events/bulk-edit', { ...body, ids, from }) : api(id ? 'PATCH' : 'POST', '/api/admin/events' + (id ? '/' + id : ''), { ...body, ...extra });
+        let r = await put();
+        if (r.code === 'overlap') {
+          if (!confirm(r.message + ' ליצור בכל זאת משחק נוסף באותו זמן?')) return;
+          r = await put({ allowOverlap: true });
+        }
+        const moved = id && r.ok && (body.startsAt !== v.startsAt || body.place !== v.place);
+        if (r.ok) await (weekly.checked || ids ? list() : open(id ?? r.id, '', moved)); else msg.textContent = r.message;
       });
     });
     view.replaceChildren(f);
     f.scrollIntoView({ block: 'nearest' });
   }
 
-  async function open(id, note = '') {
+  async function open(id, note = '', moved = false) {
     const r = await api('GET', '/api/admin/events/' + encodeURIComponent(id));
     if (!r.ok) { view.replaceChildren(el('p', { class: 'msg', role: 'alert' }, r.message)); return; }
     const e = r.event, url = '/api/admin/events/' + id, msg = alertBox();
@@ -118,7 +124,7 @@ export function gamesTab(view, me) {
         class: 'chip-btn', type: 'button', 'aria-pressed': String(p.attendance === v), 'aria-label': `${label}: ${p.name}`,
         on: { click: ev => busy(ev.currentTarget, () => send('POST', path + '/mark', { attendance: p.attendance === v ? null : v })) }
       }, label);
-      return el('li', {}, el('div', {}, el('b', {}, p.name), el('small', {}, [TRACK[p.track], phoneText(p.phone), p.track === 'single' && p.paid && 'שילמה'].filter(Boolean).join(' · '))),
+      return el('li', {}, el('div', {}, el('b', {}, p.name), el('small', {}, [TRACK[p.track], phoneText(p.phone), p.track === 'single' && p.paid && 'שילמה', p.phone && r.people.some(o => o !== p && o.phone === p.phone && o.status !== 'cancelled' && p.status !== 'cancelled') && 'אותו טלפון כמו נרשמת נוספת'].filter(Boolean).join(' · '))),
         el('div', { class: 'row' },
           p.status === 'confirmed' && e.phase !== 'cancelled' && [mark('present', 'הגיעה'), mark('absent', 'לא הגיעה')],
           manage && p.status === 'confirmed' && p.track === 'single' && e.phase !== 'cancelled' && button(p.paid ? 'ביטול סימון תשלום' : 'סימון ששילמה', () => send('POST', path + '/mark', { paid: !p.paid }), 'linkish'),
@@ -150,7 +156,16 @@ export function gamesTab(view, me) {
           if (x.ok) await list(); else msg.textContent = x.message;
         }, 'linkish danger'),
         live && !r.people.some(p => p.status !== 'cancelled') && button('החזרה לטיוטה', () => state('draft')),
+        e.phase === 'completed' && Date.now() - Date.parse(e.endsAt) < 14 * 24 * HOUR && button('המשחק לא התקיים', () => { if (confirm('לסמן שהמשחק לא התקיים? הכניסות יוחזרו לבעלות המנויים, והמשחק לא ייספר בדוחות. אי אפשר לחזור מזה.')) return state('cancelled'); }, 'linkish danger'),
         live && button('ביטול המשחק', () => { if (confirm('לבטל את המשחק? כל הכניסות יוחזרו לבעלות המנויים. אי אפשר להחזיר משחק שבוטל.')) return state('cancelled'); }, 'linkish danger')));
+    // Guests have no inbox here, so somebody has to tell them.
+    const guests = r.people.filter(p => p.status !== 'cancelled' && !p.member);
+    if (manage && guests.length && (moved || e.phase === 'cancelled')) {
+      const text = p => `שלום ${p.name}, ` + (e.phase === 'cancelled' ? `המשחק "${e.title}" (${gameTime(e.startsAt)}) בוטל.` : `פרטי המשחק "${e.title}" השתנו: ${[gameTime(e.startsAt), e.place].filter(Boolean).join(', ')}.`);
+      card.append(el('h2', {}, `לא קיבלו הודעה מהאתר: ${guests.length}`), el('p', {}, 'הן נרשמו בלי חשבון, אז צריך לעדכן אותן. לחיצה פותחת וואטסאפ עם הודעה מוכנה.'),
+        el('ul', { class: 'roster' }, ...guests.map(p => el('li', {}, el('div', {}, el('b', {}, p.name), el('small', {}, phoneText(p.phone) || 'בלי טלפון')),
+          p.phone && el('a', { href: `https://wa.me/972${p.phone.slice(1)}?text=${encodeURIComponent(text(p))}`, target: '_blank', rel: 'noopener' }, 'הודעה בוואטסאפ')))));
+    }
     for (const part of [section(over ? 'שחקניות ונוכחות' : 'רשומות', people('confirmed')), section('רשימת המתנה', people('waiting'))]) if (part) card.append(...part);
     if (me.permissions.includes('messages.send') && e.phase !== 'draft' && r.people.some(p => p.status !== 'cancelled'))
       card.append(el('h2', {}, 'הודעה לנרשמות'), composer({ audience: 'event', targetId: id, label: 'לרשומות ולממתינות שיש להן חשבון' }));
@@ -158,7 +173,13 @@ export function gamesTab(view, me) {
       const name = el('input', { maxLength: 60 }), phone = el('input', { type: 'tel', dir: 'ltr', maxLength: 20 });
       card.append(el('h2', {}, 'הוספת שחקנית'), el('p', { class: 'muted' }, 'גם לפני פתיחת הרישום. אם אין מקום, היא תיכנס לרשימת ההמתנה.'),
         el('div', { class: 'pair' }, field('שם', name), field('טלפון (לא חובה)', phone)),
-        el('div', { class: 'row' }, button('הוספה', () => send('POST', url + '/people', { name: name.value, phone: phone.value }))));
+        el('div', { class: 'row' }, button('הוספה', async () => {
+          const body = { name: name.value, phone: phone.value };
+          let x = await api('POST', url + '/people', body);
+          if (x.code === 'member_match') x = await api('POST', url + '/people', { ...body,
+            ...(confirm(`${x.message} לרשום אותה דרך החשבון שלה? אם יש לה מנוי, תרד ממנו כניסה. "ביטול" = להוסיף כאורחת, בתשלום חד־פעמי.`) ? { userId: x.member.id } : { asGuest: true }) });
+          if (x.ok) await open(id); else msg.textContent = x.message;
+        })));
     }
     view.replaceChildren(el('div', { class: 'row' }, button('לכל המשחקים', () => list())), card);
   }

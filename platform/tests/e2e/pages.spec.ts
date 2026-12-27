@@ -20,6 +20,7 @@ test('the live GitHub Pages copy still works with the Google service', async ({ 
   await expect(page.locator('#notices')).toBeHidden();
   await expect(page.locator('#own-links')).toBeHidden();
   await expect(page.locator('#top-account')).toBeHidden();
+  for (const n of await page.locator('.own-note').all()) await expect(n).toBeHidden();
   await page.getByRole('button', { name: 'להרשמה', exact: true }).click(); // the dialog opens without the robot check
   await expect(page.getByLabel('מספר טלפון נייד')).toBeVisible();
   expect(errors).toEqual([]);

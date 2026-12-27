@@ -60,7 +60,7 @@ me.get('/games', async c => {
         opensAt: pass ? e.flex_opens_at : e.opens_at, closesAt: e.closes_at, freeCancelUntil: e.free_cancel_until, cancelled: e.state === 'cancelled',
         stage: stage(e, now), usesPass: !!pass,
         mine: mine ? { status: mine.status, track: mine.track, queue: mine.status === 'waiting' && place ? place - e.capacity : null,
-          freeCancel: mine.track === 'single' || now <= e.free_cancel_until || (mine.promoted_at ?? '') > e.free_cancel_until } : null
+          freeCancel: mine.track === 'single' || now <= e.free_cancel_until || (mine.promoted_at ?? '') > e.free_cancel_until || !!mine.free_cancel } : null
       };
     }),
     history: regs.filter(r => r.ends_at <= now || r.status === 'cancelled' || r.state === 'cancelled').slice(0, 40)

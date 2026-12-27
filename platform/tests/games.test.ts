@@ -10,7 +10,7 @@ const hours = (h: number) => new Date(Date.now() + h * 3600e3);
 const local = (d: Date) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Jerusalem', dateStyle: 'short', timeStyle: 'short' }).format(d).replace(' ', 'T');
 const body = (h = 20, over = {}) => ({
   title: 'משחק בדיקה', place: 'אולם', mapUrl: '', startsAt: local(hours(h)), minutes: 90, capacity: 12, minPlayers: 8, fixedQuota: 8, price: 15,
-  flexHours: 48, openHours: 24, freeCancelHours: 24, closeMinutes: 30, autoPromote: true, ...over
+  flexHours: 48, openHours: 24, freeCancelHours: 24, closeMinutes: 30, autoPromote: true, allowOverlap: true, ...over
 });
 const guest = (name: string, key: string) => ({ action: 'signup', key, name, phone: '050-0000000', consent: true, website: '' });
 const exec = (b: unknown) => call(null, 'POST', '/api/games/exec', b);
@@ -28,7 +28,7 @@ describe('who may do what', () => {
     ['POST', '/api/admin/registrations/:r/mark', { paid: true }, ['admin', 'super']],
     ['GET', '/api/admin/events/:e/people.csv', undefined, ['admin', 'super']],
     ['POST', '/api/admin/events', body(), ['admin', 'super']],
-    ['POST', '/api/admin/events/bulk-edit', { ...body(300), ids: ['x'] }, ['admin', 'super']],
+    ['POST', '/api/admin/events/bulk-edit', { ...body(300), ids: ['x'], from: { id: 'x', startsAt: '' } }, ['admin', 'super']],
     ['POST', '/api/admin/events/bulk-delete', { ids: ['x'] }, ['admin', 'super']],
     ['DELETE', '/api/admin/events/:d', undefined, ['admin', 'super']],
     ['PATCH', '/api/admin/events/:e', body(21), ['admin', 'super']],
@@ -160,7 +160,7 @@ describe('members and passes', () => {
     expect((await act({ action: 'correct', delta: 2, note: 'פיצוי' })).status).toBe(200);
     const h = await json(call(a.cookie, 'GET', `/api/admin/users/${people[0]!.id}/passes`));
     expect(h.passes[0].balance).toBe(17);
-    expect(h.history.map((x: any) => x.reason).sort()).toEqual(['bought', 'corrected', 'used']);
+    expect(h.history.map((x: any) => x.reason).sort()).toEqual(['bought', 'corrected', 'returned', 'used', 'used']); // frozen: her place was freed, then given back
   });
   it('a deleted account leaves its future place to the next in line and no personal details behind', async () => {
     const a = await addUser(t.db, 'admin'), m = await addUser(t.db, 'member', 'active', { name: 'שם פרטי' });
@@ -248,7 +248,7 @@ describe('weekly games', () => {
   it('all unpublished weeks move together across the clock change; published weeks stay', async () => {
     const a = await addUser(t.db, 'admin'), ids = await weekly(a.cookie, 0, 20, { startsAt: '2030-01-06T20:00' }); // Sundays
     await call(a.cookie, 'POST', `/api/admin/events/${ids[0]}/state`, { state: 'published' });
-    const r = await json(call(a.cookie, 'POST', '/api/admin/events/bulk-edit', { ...body(0, { startsAt: '2030-01-14T21:15', capacity: 14, title: 'חדש' }), ids })); // the first unpublished: 13 January
+    const r = await json(call(a.cookie, 'POST', '/api/admin/events/bulk-edit', { ...body(0, { startsAt: '2030-01-14T21:15', capacity: 14, title: 'חדש' }), ids: ids.slice(1), from: { id: ids[1], startsAt: '2030-01-13T18:00:00.000Z' } })); // the first unpublished: 13 January
     expect(r).toEqual({ ok: true, changed: 19 });
     const { results } = await t.db.prepare('SELECT * FROM events ORDER BY starts_at').all<any>();
     expect(results.map(e => local(new Date(e.starts_at))).slice(0, 3)).toEqual(['2030-01-06T20:00', '2030-01-14T21:15', '2030-01-21T21:15']);

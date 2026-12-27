@@ -5,14 +5,14 @@ Read this first in a new session, then ARCHITECTURE.md and DEVELOPMENT_PLAN.md.
 ## Now
 - Phases 1 to 6 are merged and run on staging: https://opencourt-staging.opencourt-il.workers.dev
 - Turnstile is on for staging (widget `opencourt-staging`, keys set as secrets on 26 December 2026). An automated browser was refused and nothing was stored. A person has not passed it yet.
-- The branch `platform/weekly-one-row` shows each weekly game as one row, at the owner's request.
+- An independent review on 27 December 2026 found 24 problems. The branch `platform/review-fixes` fixes them, with four rules approved by the owner: free cancellation when placed late or when a game was moved, at most four guests per phone, and coming places freed on freeze or suspension.
 - **No history will be moved from Google Sheets** (owner's decision, 26 December 2026). The new site starts clean and the sheet stays as an archive. No import tool is needed.
 - The live site still uses Google Sheets. The parts of the home page that need our own server stay hidden there.
 - Planned domain: `opencourt.co.il`, bought by the owner from an Israeli registrar. Not bought yet.
 - Not built: reminders, email and preferences. Email needs the domain first.
 
 ## Next steps (each needs approval)
-1. Merge `platform/weekly-one-row`. No database change.
+1. Apply `0008_review.sql` to the staging database, then merge `platform/review-fixes`.
 2. Rehearse a restore on staging with Time Travel.
 
 ## Tests run (26 December 2026)
@@ -20,8 +20,8 @@ Read this first in a new session, then ARCHITECTURE.md and DEVELOPMENT_PLAN.md.
 | Suite | Result |
 |---|---|
 | Type check | pass |
-| Unit, API and database (Vitest, local D1) | 211 of 211 |
-| Browser (Playwright, Chromium, desktop and 360 px) | 52 of 52 |
+| Unit, API and database (Vitest, local D1) | 224 of 224 |
+| Browser (Playwright, Chromium, desktop and 360 px) | 54 of 54 |
 | `wrangler deploy --dry-run`, staging and production | pass |
 
 Five rules were broken on purpose (13th player, queue jump, late return of an entry, pass window, a moderator promoting). Tests failed each time, as they should.
@@ -50,6 +50,5 @@ Launch, following DEPLOYMENT.md section 2.
 - New top-level public folders must be added to `PUBLIC_DIRS` in `build.mjs`.
 - GitHub Pages may process Markdown with Jekyll. Avoid double curly braces in `.md` files.
 - `@playwright/test` is pinned to 1.63.0 to match the browser in the development environment.
-- The public home page has no link to `/account` yet. Add it when accounts open.
 - API tests use a real local D1 database. Browser tests rebuild theirs in `platform/tests/e2e/prepare.mjs`.
 - New administrative routes must be added to the `ROUTES` table in `platform/tests/accounts.test.ts` or `games.test.ts`.

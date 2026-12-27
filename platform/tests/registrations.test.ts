@@ -24,7 +24,7 @@ async function holder(kind: 'fixed' | 'flex', entries = kind === 'fixed' ? 16 : 
   await t.db.prepare("INSERT INTO pass_entries (id, pass_id, delta, reason, created_at) VALUES (?, ?, ?, 'bought', ?)").bind(id, id, entries, created).run();
   return { userId: u.id, pass: id, name: u.id, phone: null, tokenHash: null };
 }
-const guest = (i: number | string) => ({ userId: null, name: `אורחת ${i}`, phone: '0500000000', tokenHash: `h${++n}` });
+const guest = (i: number | string) => ({ userId: null, name: `אורחת ${i}`, phone: `05${String(++n).padStart(8, '0')}`, tokenHash: `h${n}` });
 const balance = async (pass: string) => (await t.db.prepare('SELECT sum(delta) AS n FROM pass_entries WHERE pass_id = ?').bind(pass).first<any>()).n;
 const rows = async (g: string) => (await t.db.prepare('SELECT * FROM registrations WHERE event_id = ? ORDER BY seq').bind(g).all<any>()).results;
 const get = async (id: string) => t.db.prepare('SELECT * FROM registrations WHERE id = ?').bind(id).first<any>();

@@ -69,7 +69,7 @@ async function open(id) {
 
   if (r.actions.statuses.length) box.append(el('div', { class: 'row' }, ...r.actions.statuses.map(s => {
     const b = el('button', { class: 'btn ' + (s === 'active' ? 'btn-solid' : 'btn-line'), type: 'button' }, TO_STATUS[s][u.status]);
-    b.addEventListener('click', () => { if (s !== 'suspended' || confirm(`להשעות את ${u.name}? היא תנותק מיד.`)) run(b, 'POST', '/status', { status: s }); });
+    b.addEventListener('click', () => { if (s !== 'suspended' || confirm(`להשעות את ${u.name}? היא תנותק מיד, והמקומות שלה במשחקים הבאים ישתחררו.`)) run(b, 'POST', '/status', { status: s }); });
     return b;
   })));
   if (r.actions.roles.length) {
@@ -115,8 +115,8 @@ function passes(r, u, id, msg) {
       el('small', {}, `בתוקף עד ${day(p.expiresAt)} · ${p.price} ש"ח · ${p.paid ? 'שולם' : 'עוד לא שולם'}`),
       p.status !== 'ended' && el('div', { class: 'row' },
         button(p.paid ? 'ביטול סימון תשלום' : 'סימון ששולם', () => send(path, { action: 'paid', paid: !p.paid }), 'linkish'),
-        p.status === 'active' ? button('הקפאה', act('freeze'), 'linkish') : button('ביטול ההקפאה', act('unfreeze'), 'linkish'),
-        button('סיום המנוי', () => { if (confirm('לסיים את המנוי? לא יהיה אפשר להשתמש בכניסות שנותרו.')) return act('end')(); }, 'linkish danger')),
+        p.status === 'active' ? button('הקפאה', () => { if (confirm('להקפיא את המנוי? המקומות שלה במשחקים הבאים ישתחררו, והכניסות יוחזרו. התוקף יוארך בזמן ההקפאה.')) return act('freeze')(); }, 'linkish') : button('ביטול ההקפאה', act('unfreeze'), 'linkish'),
+        button('סיום המנוי', () => { if (confirm('לסיים את המנוי? לא יהיה אפשר להשתמש בכניסות שנותרו, והמקומות שלה במשחקים הבאים ישתחררו.')) return act('end')(); }, 'linkish danger')),
       p.status !== 'ended' && el('details', {}, el('summary', {}, 'תיקון מספר הכניסות'), field('כמה להוסיף (מינוס כדי להוריד)', delta), field('סיבה', note),
         button('שמירת התיקון', () => send(path, { action: 'correct', delta: Number(delta.value), note: note.value }))));
   };

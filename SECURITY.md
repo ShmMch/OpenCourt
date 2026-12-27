@@ -43,6 +43,12 @@ Use **Security > Report a vulnerability** on GitHub if it is enabled (**Settings
 - Only a super administrator can download it, and each download is in the audit log.
 - It has no sessions, so nobody can sign in with it, but it does hold names, phones and emails.
 
+## After the independent review (27 December 2026)
+- One phone number can hold at most four guest places in a game. Only administrators can add more.
+- A signed-in member registers through her account, so she does not take a second place as a guest.
+- An administrator can open a pass for herself, because the owner also plays. It is always in the audit log.
+- A deleted account leaves only the amount, date and kind of what it paid, with no link to the person.
+
 ## Football interest list
 - Stores name, phone and date. The public sees only the number; administrators see the details.
 - Each person can remove herself with a token kept in her browser. The list should be deleted once it is no longer needed.
