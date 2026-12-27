@@ -52,8 +52,11 @@ function accountActions(user) {
   }));
   const del = el('button', { class: 'linkish danger', type: 'button' }, 'מחיקת החשבון');
   del.addEventListener('click', () => {
-    if (!confirm('למחוק את החשבון ואת כל הפרטים שלך? אי אפשר לבטל את המחיקה.')) return;
     busy(del, async () => {
+      const now = await api('GET', '/api/me/games');
+      const left = (now.passes ?? []).filter(p => p.status !== 'ended').reduce((n, p) => n + p.balance, 0), places = (now.games ?? []).filter(g => g.mine && !g.cancelled).length;
+      const lose = [left && `${left} כניסות שנשארו במנוי`, places && (places === 1 ? 'המקום שלך במשחק הקרוב' : `המקומות שלך ב־${places} משחקים`)].filter(Boolean).join(' ואת ');
+      if (!confirm('למחוק את החשבון ואת כל הפרטים שלך? אי אפשר לבטל את המחיקה.' + (lose ? ` תאבדי גם את ${lose}.` : ''))) return;
       const r = await api('DELETE', '/api/me');
       if (r.ok) signedOut('החשבון נמחק.'); else msg.textContent = r.message;
     });
@@ -92,7 +95,7 @@ async function loadGames(note = '', noteFor = '') {
     const send = async (method, body) => { const x = await api(method, url, body); await loadGames(x.ok ? '' : x.message, g.id); };
     const parts = [el('b', {}, g.title), el('small', {}, [gameTime(g.startsAt), g.place, `${g.count} מתוך ${g.capacity} רשומות`].filter(Boolean).join(' · '))];
     const closed = now >= g.closesAt;
-    if (g.cancelled) parts.push(el('p', {}, 'המשחק בוטל.', g.mine && g.mine.track !== 'single' ? ' הכניסה הוחזרה.' : ''));
+    if (g.cancelled) parts.push(el('p', {}, 'המשחק בוטל.', g.mine && g.mine.track !== 'single' && g.mine.status === 'confirmed' ? ' הכניסה הוחזרה.' : ''));
     else if (g.mine) {
       const lose = g.mine.status === 'confirmed' && !g.mine.freeCancel;
       parts.push(el('p', {}, el('span', { class: 'pill ' + (g.mine.status === 'confirmed' ? 'active' : 'pending') }, g.mine.status === 'confirmed' ? 'רשומה' : `בהמתנה, מקום ${g.mine.queue} בתור`), ' ' + TRACK[g.mine.track]));
@@ -103,7 +106,7 @@ async function loadGames(note = '', noteFor = '') {
     else {
       const ok = el('input', { type: 'checkbox', id: 'ok-' + g.id });
       parts.push(el('label', { class: 'check', for: 'ok-' + g.id }, ok, DECLARATION),
-        el('p', { class: 'muted' }, g.usesPass ? 'ההרשמה תנצל כניסה אחת מהמנוי. בהמתנה לא יורדת כניסה.' : `מחיר: ${g.price} ש"ח, משלמות במקום.`),
+        el('p', { class: 'muted' }, g.usesPass ? 'ההרשמה תנצל כניסה אחת מהמנוי. בהמתנה לא יורדת כניסה.' + (now > g.freeCancelUntil ? ' שימי לב: הזמן לביטול בלי ניצול כניסה כבר עבר.' : '') : `מחיר: ${g.price} ש"ח, משלמות במקום.`),
         button(g.count >= g.capacity || g.waiting ? 'להרשמה לרשימת ההמתנה' : 'להרשמה', () => { if (!ok.checked) { msg.textContent = 'כדי להירשם צריך לאשר את ההצהרה.'; return; } return send('POST', { consent: true }); }, 'btn btn-solid'));
     }
     return el('li', {}, ...parts, msg);

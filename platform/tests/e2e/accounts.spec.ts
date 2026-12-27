@@ -250,3 +250,37 @@ test('administrator edits the questions, brings back an older version and reads 
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   await page.screenshot({ path: `test-results/reports-${p}.png`, fullPage: true });
 });
+
+test('a signed-in member registers through her account, and a cancelled game lists the guests to tell', async ({ browser }, info) => {
+  const p = info.project.name, use = info.project.use as object;
+  const admin = await (await browser.newContext(use)).newPage(), member = await (await browser.newContext(use)).newPage();
+  const asked: string[] = [];
+  for (const x of [admin, member]) { await x.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, contentType: 'text/css', body: '' })); x.on('dialog', d => { asked.push(d.message()); d.accept(); }); }
+  await as(admin, p, 'super'); await as(member, p, 'member');
+  await member.goto('/');
+  const card = member.locator('.game-card').first();
+  await expect(card.getByRole('link', { name: 'להרשמה דרך החשבון שלי' })).toBeVisible();
+  await expect(card.getByRole('button', { name: 'להרשמת בת נוספת' })).toBeVisible();
+  await expect(card.getByRole('button', { name: 'להרשמה', exact: true })).toHaveCount(0);
+  await member.screenshot({ path: `test-results/member-home-${p}.png`, fullPage: true });
+
+  const title = `משחק לביטול ${p}`;
+  await admin.goto('/admin');
+  await admin.getByRole('button', { name: 'משחק חדש', exact: true }).click();
+  await admin.getByLabel('שם המשחק').fill(title);
+  await admin.getByLabel('תאריך ושעה').fill('2033-01-05T20:00');
+  await admin.getByRole('button', { name: 'שמירה כטיוטה' }).click();
+  await admin.getByRole('button', { name: 'פרסום המשחק' }).click();
+  await admin.getByLabel('שם', { exact: true }).fill(`חברה ${p}`);
+  await admin.getByRole('button', { name: 'הוספה' }).click();
+  await expect(admin.locator('.roster li')).toHaveCount(1);
+  expect(asked.some(q => q.includes('לרשום אותה דרך החשבון'))).toBe(true);
+  await admin.getByLabel('שם', { exact: true }).fill('אורחת לביטול');
+  await admin.getByLabel('טלפון (לא חובה)').fill('052-0000000');
+  await admin.getByRole('button', { name: 'הוספה' }).click();
+  await expect(admin.locator('.roster li')).toHaveCount(2);
+  await admin.getByRole('button', { name: 'ביטול המשחק' }).click();
+  await expect(admin.locator('.card')).toContainText('לא קיבלו הודעה מהאתר: 1');
+  await expect(admin.getByRole('link', { name: 'הודעה בוואטסאפ' })).toHaveAttribute('href', /^https:\/\/wa\.me\/972520000000\?text=/);
+  await admin.screenshot({ path: `test-results/tell-${p}.png`, fullPage: true });
+});

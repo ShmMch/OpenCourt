@@ -14,7 +14,7 @@ async function game(capacity = 2) {
   await call(admin.cookie, 'POST', `/api/admin/events/${id}/state`, { state: 'published' });
   return id as string;
 }
-const body = (capacity: number, over = {}) => ({ title: 'משחק', place: 'אולם', mapUrl: '', startsAt: local(20), minutes: 90, capacity, minPlayers: 2, fixedQuota: 0, price: 15, flexHours: 48, openHours: 24, freeCancelHours: 24, closeMinutes: 30, autoPromote: true, ...over });
+const body = (capacity: number, over = {}) => ({ title: 'משחק', place: 'אולם', mapUrl: '', startsAt: local(20), minutes: 90, capacity, minPlayers: 2, fixedQuota: 0, price: 15, flexHours: 48, openHours: 24, freeCancelHours: 24, closeMinutes: 30, autoPromote: true, allowOverlap: true, ...over });
 const join = (u: { cookie: string }, e: string) => call(u.cookie, 'POST', '/api/me/games/' + e, { consent: true });
 
 it('a message to all reaches active members once, even when it is sent twice at the same moment', async () => {

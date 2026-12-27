@@ -212,7 +212,8 @@ function makeRobotCheck(box, action) {
           const added = mineList.filter(x => !list.includes(x));
           mineList = keep.concat(added); store.save(mineList);
         }
-        const toCache = Object.assign({}, data); delete toCache.mine; delete toCache.mineMap; cachePut(toCache);
+        const toCache = Object.assign({}, data); delete toCache.mine; delete toCache.mineMap;
+        if (toCache.member) { delete toCache.member; toCache.games = toCache.games.map(g => Object.assign({}, g, { member: null })); } cachePut(toCache);
       }
     } catch (e) { lastErr = 'אין חיבור לסקריפט: ' + (e && e.message ? e.message : e); }
     loading = false;
@@ -348,6 +349,7 @@ function makeRobotCheck(box, action) {
     updateFab(fabs.find(f => f[0] === 'wait-me') || fabs.find(f => f[0] === 'in') || fabs.find(f => f[0] === 'open' || f[0] === 'wait') || null);
   }
 
+  const toAccount = (cls, text) => { const l = el('a', cls, text); l.href = '/account'; return l; };
   // כרטיס של משחק אחד
   function renderGame(g, fabs) {
     const when = g.when ? new Date(g.when) : null;
@@ -468,6 +470,8 @@ function makeRobotCheck(box, action) {
         more.addEventListener('click', () => dlg.open(line, full, true, key));
         box2.append(more);
       }
+    } else if (g.member) { // רשומה דרך החשבון
+      box2.append(el('p', 'g-mine', g.member === 'confirmed' ? 'נרשמת דרך החשבון שלך. נתראה על המגרש!' : 'את ברשימת ההמתנה, דרך החשבון שלך.'), toAccount('btn btn-line', 'לפרטים ולביטול'));
     } else if (paused) {
       box2.append(el('p', 'g-note', 'ההרשמה סגורה כרגע. עדכונים בקבוצת העדכונים.'));
     } else if (closed) {
@@ -475,6 +479,11 @@ function makeRobotCheck(box, action) {
     } else if (notOpen) {
       if (g.stage) box2.append(el('p', 'g-note', g.stage + ' הרישום הרגיל ייפתח בעוד ' + until(openAt - now) + '.'));
       else box2.append(el('p', 'g-note', 'ההרשמה תיפתח בעוד ' + until(openAt - now) + '.'));
+      if (st.member && g.stage) box2.append(toAccount('btn btn-line', 'לחשבון שלי'));
+    } else if (st.member) { // מחוברת: ההרשמה שלה עוברת דרך החשבון, כדי שהמנוי ייספר ולא יהיו שתי הרשמות
+      const other = el('button', 'btn btn-line g-cta', 'להרשמת בת נוספת'); other.type = 'button';
+      other.addEventListener('click', () => dlg.open(line, full, true, key));
+      box2.append(toAccount('btn btn-solid', full ? 'לרשימת ההמתנה דרך החשבון שלי' : 'להרשמה דרך החשבון שלי'), other);
     } else {
       const b = el('button', 'btn btn-solid g-cta' + (full ? ' btn-wait' : ''), full ? 'להרשמה לרשימת ההמתנה' : 'להרשמה'); b.type = 'button';
       b.addEventListener('click', () => dlg.open(line, full, false, key));
@@ -486,7 +495,7 @@ function makeRobotCheck(box, action) {
 
     if (when && !started && !cancelled && !closed && !paused && !notOpen) {
       if (myWait.length && myWait.length === mine.length) fabs.push(['wait-me', 'ברשימת ההמתנה · מקום ' + (Math.min(...myWait.map(x => x.mine)) - max)]);
-      else if (mine.length) fabs.push(['in', 'נרשמת · למשחק ב' + dayName(when)]);
+      else if (mine.length || g.member) fabs.push(['in', 'נרשמת · למשחק ב' + dayName(when)]);
       else fabs.push(full ? ['wait', 'להרשמה לרשימת ההמתנה'] : ['open', 'להרשמה למשחק הקרוב']);
     }
     return card;

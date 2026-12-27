@@ -8,6 +8,7 @@ import { allow, csv, fail, nameField, needAccounts, phoneField, readBody, requir
 import { reports } from './reports';
 import { settings } from './settings';
 import { assignableRoles, can, canActOn, permissionForStatus, ROLES } from './permissions';
+import { releasePlaces, reserveUpcoming } from './registrations';
 import { changeUser, getUser, USER_COLUMNS, type User } from './users';
 
 const PAGE = 50;
@@ -58,12 +59,13 @@ admin.get('/users', async c => {
   return c.json({ ok: true, page, more: results.length > PAGE, users: results.slice(0, PAGE).map(u => view(c.get('user'), u)) });
 });
 
+const ROLE_NAME = { member: 'חברה', moderator: 'רכזת', admin: 'מנהלת', super: 'מנהלת־על' }, STATUS_NAME = { pending: 'ממתינה', active: 'פעילה', rejected: 'נדחתה', suspended: 'מושעית' };
 admin.get('/users.csv', allow('users.export'), async c => {
   const f = filters(c), db = c.env.DB!;
   const { results } = await db.prepare(`SELECT ${USER_COLUMNS} FROM users${f.sql} ORDER BY created_at DESC, id LIMIT 5000`).bind(...f.bind).all<User>();
   await db.prepare("INSERT INTO audit_logs (actor_id, action, detail) VALUES (?, 'users.exported', ?)").bind(c.get('user').id, JSON.stringify({ rows: results.length })).run();
   return csv(c, 'members.csv', [['שם', 'אימייל', 'טלפון', 'תפקיד', 'סטטוס', 'תאריך הצטרפות'],
-    ...results.map(u => [u.name, u.email, u.phone?.replace(/^(\d{3})/, '$1-'), u.role, u.status, u.created_at.slice(0, 10)])]);
+    ...results.map(u => [u.name, u.email, u.phone?.replace(/^(\d{3})/, '$1-'), ROLE_NAME[u.role], STATUS_NAME[u.status], u.created_at.slice(0, 10)])]);
 });
 
 admin.get('/users/:id', async c => {
@@ -116,7 +118,10 @@ admin.post('/users/:id/status', async c => {
   if (!p) return fail(c, 409, 'conflict', 'אי אפשר לעבור לסטטוס הזה מהמצב הנוכחי.');
   if (!can(c.get('user'), p)) return fail(c, 403, 'forbidden', 'אין לך הרשאה לפעולה הזו.');
   if (body.status === 'active' && !u.adult_confirmed_at) return fail(c, 409, 'incomplete', 'היא עוד לא השלימה את ההרשמה.');
-  return done(c, await changeUser(c.env.DB!, c.get('user').id, u, { status: body.status }, 'user.status', { from: u.status, to: body.status }));
+  const changed = await changeUser(c.env.DB!, c.get('user').id, u, { status: body.status }, 'user.status', { from: u.status, to: body.status });
+  if (changed && body.status === 'suspended') await releasePlaces(c.env.DB!, 'user_id', u.id, new Date().toISOString());
+  if (changed && u.status === 'suspended') await reserveUpcoming(c.env.DB!, new Date().toISOString());
+  return done(c, changed);
 });
 
 admin.post('/users/:id/role', allow('users.role'), async c => {

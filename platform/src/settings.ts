@@ -22,7 +22,12 @@ export async function purge(db: D1Database, now: string): Promise<void> {
   const n = await months(db);
   if (!n) return;
   const before = addMonths(now, -n);
-  const [guests, messages, notices] = await db.batch([
+  const [, guests, messages, notices] = await db.batch([
+    // One random key for each person first, so reports still know that three games were one player.
+    db.prepare(`UPDATE registrations SET person_key = coalesce(
+        (SELECT o.person_key FROM registrations o WHERE o.phone = registrations.phone AND o.name = registrations.name AND o.user_id IS NULL AND o.person_key IS NOT NULL LIMIT 1),
+        (SELECT min(o.id) FROM registrations o WHERE o.phone = registrations.phone AND o.name = registrations.name AND o.user_id IS NULL))
+      WHERE user_id IS NULL AND phone IS NOT NULL AND person_key IS NULL`),
     db.prepare(`UPDATE registrations SET name = '${REMOVED}', phone = NULL, token_hash = NULL WHERE ${OLD_GUESTS}`).bind(before),
     db.prepare("DELETE FROM announcements WHERE created_at < ?1 AND (expires_at IS NULL OR expires_at < ?1)").bind(before),
     db.prepare('DELETE FROM notifications WHERE created_at < ?1').bind(before)
@@ -49,7 +54,7 @@ settings.put('/', async c => {
 });
 
 // Parents before children, so a restore can insert in this order. Sessions are left out: nobody can sign in with a backup.
-export const BACKUP_TABLES = ['users', 'accounts', 'user_notes', 'events', 'passes', 'registrations', 'pass_entries', 'interests', 'announcements', 'notifications', 'content_versions', 'settings', 'audit_logs'];
+export const BACKUP_TABLES = ['users', 'accounts', 'user_notes', 'events', 'passes', 'registrations', 'pass_entries', 'interests', 'announcements', 'notifications', 'content_versions', 'settings', 'past_payments', 'audit_logs'];
 settings.get('/backup.json', async c => {
   const db = c.env.DB!, now = new Date().toISOString();
   const res = await db.batch(BACKUP_TABLES.map(t => db.prepare(`SELECT * FROM ${t}`)));
