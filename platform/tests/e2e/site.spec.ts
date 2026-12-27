@@ -135,3 +135,40 @@ test('the robot check runs inside the security policy and its token is sent once
   expect(sent).toEqual(['signupKEY1', 'signupKEY2']);
   expect(blocked).toEqual([]);
 });
+
+test('the account link at the top is visible, clear of the floating button, and works', async ({ page }, info) => {
+  await page.goto('/');
+  const link = page.locator('#top-account');
+  await expect(link).toBeVisible();
+  // The longest text that the floating button can have.
+  await page.locator('#fab > :last-child').evaluate(n => { n.textContent = 'ברשימת ההמתנה · מקום 12'; });
+  const a = (await link.boundingBox())!, b = (await page.locator('#fab').boundingBox())!;
+  expect(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y).toBe(true);
+  await page.screenshot({ path: `test-results/top-${info.project.name}.png` });
+  await link.click();
+  await expect(page).toHaveURL(/\/account$/);
+});
+
+test('when the robot check needs a tick, the form says so at once and then continues', async ({ page }) => {
+  const sent: string[] = [];
+  await page.route('https://challenges.cloudflare.com/**', r => r.fulfill({ contentType: 'text/javascript',
+    body: 'window.turnstile={render(b,x){const c=document.createElement("button");c.type="button";c.textContent="tick";c.onclick=()=>x.callback("T");b.append(c);setTimeout(()=>x["before-interactive-callback"](),200);return "w"},reset(){}};' }));
+  await page.route('**/api/games/exec', async r => {
+    const b = r.request().postDataJSON();
+    if (b.action === 'signup') { sent.push(b.turnstile); return r.fulfill({ json: { ok: false, message: 'נסי שוב' } }); }
+    const res = await r.fetch();
+    return r.fulfill({ response: res, json: { ...(await res.json()), turnstile: 'KEY' } });
+  });
+  await page.goto('/');
+  await page.locator('button.g-cta').first().click();
+  await page.getByLabel('שם', { exact: true }).fill('שחקנית');
+  await page.getByLabel('מספר טלפון נייד').fill('050-0000000');
+  await page.locator('#d-consent').check();
+  const go = page.getByRole('button', { name: 'אישור והרשמה' });
+  await go.click();
+  await expect(page.locator('dialog .g-msg')).toContainText('סמני את התיבה', { timeout: 3000 });
+  expect(sent).toEqual([]);
+  await page.getByRole('button', { name: 'tick' }).click();
+  await go.click();
+  await expect.poll(() => sent).toEqual(['T']);
+});

@@ -378,3 +378,8 @@ details p{padding:0 22px 20px;color:var(--ink-soft)}
 
 .own-links{display:flex;gap:20px;flex-wrap:wrap}
 .own-links a{font-weight:700;color:var(--brand);padding-block:10px}
+
+/* הקישור לחשבון בראש הדף. משמאל נמצא הכפתור הצף, ולכן בטלפון הקישור יורד מתחת ללוגו. */
+.top-account{margin-inline-end:auto;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 18px;border:2px solid var(--brand);border-radius:999px;background:#fff;color:var(--brand);font-weight:700;text-decoration:none}
+.top-account:hover{background:var(--tint)}
+@media (max-width:600px){.top{flex-wrap:wrap}.top-account{margin-inline-end:50%;white-space:nowrap}}
