@@ -69,3 +69,4 @@ dialog.sheet .card{border:0}
 .stat{background:var(--pink-soft);border-radius:16px;padding:14px 16px;display:grid;gap:2px;align-content:start}
 .stat b{font-size:28px;font-weight:900;color:var(--brand);line-height:1.2}
 .stat small,.table-wrap small{color:var(--muted);display:block;font-weight:400}
+.people button.linkish{display:inline-block;width:auto;background:none;border:0;border-radius:0;padding:6px 16px;color:var(--brand);font-weight:700}

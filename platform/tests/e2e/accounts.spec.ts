@@ -141,7 +141,7 @@ test('administrator creates, publishes, fills, copies and cancels a game', async
   await expect(page.locator('.card .pill')).toHaveText('בוטל');
 });
 
-test('administrator creates a weekly game and deletes one week', async ({ page }, info) => {
+test('administrator sees a weekly game as one row, and changes one week or all of them', async ({ page }, info) => {
   const title = `משחק שבועי ${info.project.name}`;
   page.on('dialog', d => d.accept());
   await as(page, info.project.name, 'super');
@@ -154,12 +154,24 @@ test('administrator creates a weekly game and deletes one week', async ({ page }
   await page.screenshot({ path: `test-results/weekly-${info.project.name}.png`, fullPage: true });
   await page.getByRole('button', { name: 'יצירת המשחקים' }).click();
   const mine = page.locator('.people button').filter({ hasText: title });
-  await expect(mine).toHaveCount(3);
-  await expect(mine.first()).toContainText('יפורסם לבד');
-  await expect(mine.nth(1)).toContainText('12 בינואר');
-  await mine.nth(1).click();
+  await expect(mine).toHaveCount(1); // one row, however many weeks
+  await expect(mine).toContainText('כל יום ראשון בשעה 20:00');
+  const row = page.locator('.people li').filter({ hasText: title });
+  await page.screenshot({ path: `test-results/series-list-${info.project.name}.png` });
+  await row.getByRole('button', { name: 'כל 3 השבועות' }).click();
+  await expect(page.locator('.roster li')).toHaveCount(3);
+  await page.screenshot({ path: `test-results/series-${info.project.name}.png` });
+  await page.getByRole('button', { name: '12 בינואר 2031' }).click();
   await page.getByRole('button', { name: 'מחיקת הטיוטה' }).click();
-  await expect(mine).toHaveCount(2);
+  await row.getByRole('button', { name: 'כל 2 השבועות' }).click();
+  await page.getByRole('button', { name: 'שינוי כל השבועות הבאים' }).click();
+  await page.getByLabel('תאריך ושעה של השבוע הראשון').fill('2031-01-06T21:00');
+  await page.getByRole('button', { name: 'שמירה', exact: true }).click();
+  await expect(mine).toContainText('כל יום שני בשעה 21:00');
+  await row.getByRole('button', { name: 'כל 2 השבועות' }).click();
+  await page.getByRole('button', { name: 'מחיקת כל השבועות הבאים' }).click();
+  await expect(page.getByRole('button', { name: 'משחק חדש', exact: true })).toBeVisible();
+  await expect(mine).toHaveCount(0);
 });
 
 test('management messages: home page notice and a personal message', async ({ browser }, info) => {

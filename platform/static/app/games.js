@@ -19,6 +19,18 @@ const toForm = e => {
 };
 const weekLater = t => new Date(Date.parse(t + ':00Z') + 7 * 24 * HOUR).toISOString().slice(0, 16);
 
+const weekday = new Intl.DateTimeFormat('he-IL', { timeZone: 'Asia/Jerusalem', weekday: 'long' }), dateOnly = new Intl.DateTimeFormat('he-IL', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'long', year: 'numeric' });
+const rhythm = e => `כל ${weekday.format(new Date(e.startsAt))} בשעה ${toLocal(e.startsAt).slice(11)}`;
+/** The same game, place, weekday and hour is one weekly game. A week that was moved stands alone. */
+function bySeries(events) {
+  const groups = new Map();
+  for (const e of events) {
+    const key = JSON.stringify([e.title, e.place, rhythm(e)]);
+    groups.set(key, [...(groups.get(key) ?? []), e]);
+  }
+  return [...groups.values()];
+}
+
 /** The games tab: a list, one game with its players, and a form. */
 export function gamesTab(view, me) {
   const manage = me.permissions.includes('events.manage');
@@ -29,25 +41,44 @@ export function gamesTab(view, me) {
     if (!r.ok) { view.replaceChildren(el('p', { class: 'msg', role: 'alert' }, r.message)); return; }
     view.replaceChildren(
       el('div', { class: 'row' }, manage && button('משחק חדש', () => form(DEFAULTS), 'btn btn-solid'), button(past ? 'למשחקים הקרובים' : 'למשחקים שהיו', () => list(!past))),
-      r.events.length ? el('ul', { class: 'people' }, ...r.events.map(e => el('li', {}, el('button', { type: 'button', on: { click: () => open(e.id) } },
+      r.events.length ? el('ul', { class: 'people' }, ...(past ? r.events.map(e => [e]) : bySeries(r.events)).map(([e, ...more]) => el('li', {}, el('button', { type: 'button', on: { click: () => open(e.id) } },
         el('b', {}, e.title), el('span', { class: 'pill ' + e.phase }, PHASE[e.phase]),
-        el('small', {}, [gameTime(e.startsAt), e.place, e.publishAt && `יפורסם לבד ב${gameTime(e.publishAt)}`, `${e.count} מתוך ${e.capacity}`, e.waiting && `${e.waiting} בהמתנה`].filter(Boolean).join(' · '))))))
+        el('small', {}, [more.length > 0 ? `${rhythm(e)} · הבא: ${dateOnly.format(new Date(e.startsAt))}` : gameTime(e.startsAt), e.place, e.publishAt && `יפורסם לבד ב${gameTime(e.publishAt)}`, `${e.count} מתוך ${e.capacity}`, e.waiting && `${e.waiting} בהמתנה`].filter(Boolean).join(' · '))),
+        more.length > 0 && button(`כל ${more.length + 1} השבועות`, () => weeksOf([e, ...more]), 'linkish'))))
         : el('p', { class: 'muted' }, past ? 'עוד לא היו משחקים.' : 'אין משחקים קרובים.'));
   }
 
-  function form(v, id) {
+  /** One weekly game: its dates, and changes to all the weeks that are not published yet. */
+  function weeksOf(events, note = '') {
+    const [e] = events, later = events.filter(x => x.phase === 'draft'), ids = later.map(x => x.id), msg = alertBox();
+    msg.textContent = note;
+    view.replaceChildren(el('div', { class: 'row' }, button('לכל המשחקים', () => list())), el('section', { class: 'card' },
+      el('h2', {}, e.title), el('p', {}, [rhythm(e), e.place, `עד ${dateOnly.format(new Date(events.at(-1).startsAt))}`].filter(Boolean).join(' · ')), msg,
+      manage && later.length > 0 && el('p', { class: 'muted' }, `${later.length} שבועות עוד לא פורסמו. אפשר לשנות את כולם יחד. שבוע שכבר פורסם משנים בנפרד.`),
+      manage && later.length > 0 && el('div', { class: 'row' }, button('שינוי כל השבועות הבאים', () => form(toForm(later[0]), null, ids)),
+        button('מחיקת כל השבועות הבאים', async () => {
+          if (!confirm(`למחוק ${later.length} שבועות שעוד לא פורסמו? משחקים שכבר פורסמו יישארו.`)) return;
+          const r = await api('POST', '/api/admin/events/bulk-delete', { ids });
+          if (r.ok) await list(); else msg.textContent = r.message;
+        }, 'linkish danger')),
+      el('ul', { class: 'roster' }, ...events.map(x => el('li', {}, button(dateOnly.format(new Date(x.startsAt)), () => open(x.id), 'linkish'),
+        el('span', {}, x.phase === 'draft' ? 'עוד לא פורסם' : `${x.count} מתוך ${x.capacity}`))))));
+  }
+
+  function form(v, id, ids) {
     const msg = alertBox(), inputs = {};
     const input = (key, label, props = {}) => field(label, inputs[key] = el('input', { value: v[key], ...props }));
     const num = (key, label, min, max) => input(key, label, { type: 'number', min, max, step: 'any', inputMode: 'decimal' });
     const auto = el('input', { type: 'checkbox', id: 'auto', checked: v.autoPromote });
-    const save = el('button', { class: 'btn btn-solid', type: 'submit' }, id ? 'שמירה' : 'שמירה כטיוטה');
+    const save = el('button', { class: 'btn btn-solid', type: 'submit' }, id || ids ? 'שמירה' : 'שמירה כטיוטה');
     const weekly = el('input', { type: 'checkbox', id: 'weekly' }), weeks = el('input', { type: 'number', min: 2, max: 26, step: 1, value: 8 });
     const series = el('div', { hidden: true }, field('לכמה שבועות (2 עד 26)', weeks),
       el('p', { class: 'muted' }, 'כל משחק יתפרסם לבד שבוע לפני המועד שלו. משחק שנשאר לו פחות משבוע יתפרסם מיד. אפשר לשנות או למחוק כל משחק בנפרד, למשל בחג.'));
     weekly.addEventListener('change', () => { series.hidden = !weekly.checked; save.textContent = weekly.checked ? 'יצירת המשחקים' : 'שמירה כטיוטה'; });
-    const f = el('form', { class: 'card narrow', noValidate: true }, el('h2', {}, id ? 'עריכת משחק' : 'משחק חדש'),
-      input('title', 'שם המשחק', { maxLength: 80 }), input('startsAt', 'תאריך ושעה', { type: 'datetime-local' }), input('place', 'מקום', { maxLength: 120 }),
-      !id && el('label', { class: 'check', for: 'weekly' }, weekly, 'חוזר כל שבוע, באותו יום ובאותה שעה'), !id && series,
+    const f = el('form', { class: 'card narrow', noValidate: true }, el('h2', {}, ids ? 'שינוי כל השבועות הבאים' : id ? 'עריכת משחק' : 'משחק חדש'),
+      ids && el('p', { class: 'muted' }, `השינוי יחול על ${ids.length} שבועות שעוד לא פורסמו. שינוי של היום או השעה יזיז את כולם באותה מידה.`),
+      input('title', 'שם המשחק', { maxLength: 80 }), input('startsAt', ids ? 'תאריך ושעה של השבוע הראשון' : 'תאריך ושעה', { type: 'datetime-local' }), input('place', 'מקום', { maxLength: 120 }),
+      !id && !ids && el('label', { class: 'check', for: 'weekly' }, weekly, 'חוזר כל שבוע, באותו יום ובאותה שעה'), !id && !ids && series,
       input('mapUrl', 'קישור למפה (לא חובה)', { type: 'url', dir: 'ltr', maxLength: 500, placeholder: 'https://' }),
       el('div', { class: 'pair' }, num('capacity', 'מספר מקומות', 2, 60), num('minPlayers', 'מינימום שחקניות', 1, 60), num('price', 'מחיר בש"ח', 0, 1000), num('minutes', 'משך בדקות', 15, 600)),
       el('details', {}, el('summary', {}, 'זמני הרישום והביטול'), el('div', { class: 'pair' },
@@ -61,8 +92,8 @@ export function gamesTab(view, me) {
         const body = { autoPromote: auto.checked, ...(weekly.checked ? { weeks: Number(weeks.value) } : {}) };
         if (weekly.checked && !(body.weeks >= 2)) { msg.textContent = 'כדי שהמשחק יחזור, צריך לבחור לפחות שבועיים.'; return; }
         for (const [k, i] of Object.entries(inputs)) body[k] = i.type === 'number' ? (i.value === '' ? null : Number(i.value)) : i.value.trim();
-        const r = await api(id ? 'PATCH' : 'POST', '/api/admin/events' + (id ? '/' + id : ''), body);
-        if (r.ok) await (weekly.checked ? list() : open(id ?? r.id)); else msg.textContent = r.message;
+        const r = ids ? await api('POST', '/api/admin/events/bulk-edit', { ...body, ids }) : await api(id ? 'PATCH' : 'POST', '/api/admin/events' + (id ? '/' + id : ''), body);
+        if (r.ok) await (weekly.checked || ids ? list() : open(id ?? r.id)); else msg.textContent = r.message;
       });
     });
     view.replaceChildren(f);

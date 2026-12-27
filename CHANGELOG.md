@@ -26,6 +26,7 @@
 - Project documentation
 
 ### Changed
+- A weekly game is one row in the administration area. All weeks that are not published yet can be changed or deleted together, and creating them is one line in the log
 - The production build uses our own server. Only GitHub Pages still uses Google Sheets
 - The orange of the waiting-list button is slightly darker, so that its white text is readable
 - Staging shows games created in `/admin` instead of demo games
