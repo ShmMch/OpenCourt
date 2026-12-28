@@ -19,7 +19,7 @@ export async function postsView(box, state, note = '', done = null) {
   // The posts that ship with the site. A saved wording replaces the original, which can always be brought back.
   const own = posts.map((o, n) => r.posts.find(p => p.id === 'builtin-' + n) ?? { id: 'builtin-' + n, title: o.title, tag: o.tag, lede: o.lede, body: postText(o.body) });
   box.replaceChildren(el('div', { class: 'row' }, button('פוסט חדש', () => edit(null), 'btn btn-solid')),
-    el('p', { class: 'msg', role: 'status' }, note), done && shareRow(done),
+    el('p', { class: 'msg', role: 'status' }, note), done ? shareRow(done) : '',
     added.length ? el('ul', { class: 'roster card' }, ...added.map(p => el('li', {},
       el('div', {}, el('b', {}, p.title), el('small', {}, p.state === 'published' ? `באתר מ־${day(p.publishedAt)}` : 'טיוטה, לא מופיע באתר')),
       button('עריכה', () => edit(p), 'linkish')))) : el('p', { class: 'muted' }, 'עוד לא נכתבו פוסטים חדשים.'),
