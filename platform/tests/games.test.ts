@@ -21,6 +21,7 @@ async function published(admin: string, h = 20, over = {}) {
 }
 
 describe('who may do what', () => {
+  const POST = { title: 'פוסט', tag: 'עדכון', lede: 'פתיח', body: 'טקסט', state: 'draft' };
   const ROUTES: [string, string, unknown, string[]][] = [
     ['GET', '/api/admin/events', undefined, ['moderator', 'admin', 'super']],
     ['GET', '/api/admin/events/:e', undefined, ['moderator', 'admin', 'super']],
@@ -43,6 +44,10 @@ describe('who may do what', () => {
     ['GET', '/api/admin/settings/backup.json', undefined, ['super']],
     ['GET', '/api/admin/content/faq', undefined, ['admin', 'super']],
     ['PUT', '/api/admin/content/faq', { base: 0, items: [{ title: 'שאלה', body: 'תשובה' }] }, ['admin', 'super']],
+    ['GET', '/api/admin/content/posts', undefined, ['admin', 'super']],
+    ['POST', '/api/admin/content/posts', { id: '7b0f3a52-8f1e-4c54-9d0e-1f2a3b4c5d6e', ...POST }, ['admin', 'super']],
+    ['PUT', '/api/admin/content/posts/:b', { ...POST, version: 1 }, ['admin', 'super']],
+    ['DELETE', '/api/admin/content/posts/:b', undefined, ['admin', 'super']],
     ['GET', '/api/admin/reports?from=2026-01-01&to=2026-12-31', undefined, ['admin', 'super']],
     ['GET', '/api/admin/reports/games.csv?from=2026-01-01&to=2026-12-31', undefined, ['admin', 'super']],
     ['GET', '/api/admin/messages', undefined, ['admin', 'super']],
@@ -66,7 +71,8 @@ describe('who may do what', () => {
       const i = `i-${actor?.id ?? 'x'}`;
       await t.db.prepare("INSERT OR IGNORE INTO interests (id, topic, name, phone, token_hash, created_at) VALUES (?1, 'football', ?1, '0500000000', ?1, '')").bind(i).run();
       await t.db.prepare("INSERT OR IGNORE INTO announcements (id, audience, body, created_at) VALUES (?, 'all', 'x', '')").bind(i).run();
-      const path = url.replace(':m', i).replace(':i', i).replace(':d', d).replace(':e', e).replace(':r', ppl[0].id).replace(':w', ppl[2].id).replace(':u', other.id).replace(':p', p);
+      await t.db.prepare("INSERT OR REPLACE INTO posts (id, title, tag, lede, body, created_at, updated_at) VALUES (?, 'x', 'x', 'x', 'x', '', '')").bind(i).run();
+      const path = url.replace(':b', i).replace(':m', i).replace(':i', i).replace(':d', d).replace(':e', e).replace(':r', ppl[0].id).replace(':w', ppl[2].id).replace(':u', other.id).replace(':p', p);
       const r = await call(actor?.cookie ?? null, method, path, method === 'PATCH' ? { ...b as object, capacity: 2, minPlayers: 2, fixedQuota: 0 } : b);
       const good = url.includes('/bulk-') ? 409 : 200; // allowed in, but "x" is no game
       expect(r.status, `${method} ${url} ${JSON.stringify(b)}`).toBe(role === 'nobody' ? 401 : allowed.includes(role) ? good : 403);

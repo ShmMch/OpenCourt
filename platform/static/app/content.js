@@ -1,3 +1,4 @@
+import { postsView } from './posts.js';
 import { api, busy, button, el, field, when } from './ui.js';
 
 const SECTION = { faq: ['שאלות ותשובות', 'שאלה', 'תשובה'], rules: ['כללי הקהילה', 'כלל', 'הסבר'] };
@@ -13,14 +14,16 @@ async function builtIn(section) {
 }
 
 export function contentTab(view) {
-  const choice = el('select', {}, ...Object.entries(SECTION).map(([k, v]) => el('option', { value: k }, v[0]))), box = el('div', { class: 'app-main' });
+  const choice = el('select', {}, ...Object.entries(SECTION).map(([k, v]) => el('option', { value: k }, v[0])), el('option', { value: 'posts' }, 'בלוג')), box = el('div', { class: 'app-main' });
   let current = 'faq', dirty = false, turn = 0;
+  addEventListener('beforeunload', e => { if (dirty && box.isConnected) e.preventDefault(); });
   choice.addEventListener('change', () => {
     if (dirty && !confirm('יש שינויים שלא נשמרו. לעבור בלי לשמור?')) { choice.value = current; return; }
-    current = choice.value; load();
+    current = choice.value;
+    if (current === 'posts') { const mine = ++turn; dirty = false; postsView(box, { get dirty() { return dirty; }, set dirty(v) { dirty = v; }, current: () => mine === turn }); } else load();
   });
   view.replaceChildren(el('section', { class: 'card narrow' }, field('מה לערוך', choice),
-    el('p', { class: 'muted' }, 'השינוי מופיע בדף הבית מיד אחרי השמירה. כל שמירה נשארת בהיסטוריה, ואפשר לחזור אליה.')), box);
+    el('p', { class: 'muted' }, 'השינוי מופיע בדף הבית מיד אחרי השמירה. בשאלות ובכללים כל שמירה נשארת בהיסטוריה, ואפשר לחזור אליה.')), box);
 
   async function load(note = '') {
     const mine = ++turn, section = current, [, one, text] = SECTION[section];

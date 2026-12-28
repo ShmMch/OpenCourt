@@ -82,6 +82,7 @@ describe('backup', () => {
     await call(boss.cookie, 'POST', `/api/admin/users/${m.id}/passes`, { kind: 'fixed', paid: true });
     await call(boss.cookie, 'POST', '/api/admin/messages', { id: crypto.randomUUID(), audience: 'all', body: 'שלום' });
     await call(boss.cookie, 'PUT', '/api/admin/content/faq', { base: 0, items: [{ title: 'שאלה', body: "תשובה עם ' ועם \"" }] });
+    await call(boss.cookie, 'POST', '/api/admin/content/posts', { id: crypto.randomUUID(), title: 'פוסט', tag: 'עדכון', lede: 'פתיח', body: "שורה 'אחת'\nשורה", state: 'published' });
     const res = await call(boss.cookie, 'GET', '/api/admin/settings/backup.json'), text = await res.text(), backup = JSON.parse(text);
     expect(res.headers.get('content-disposition')).toMatch(/opencourt-backup-\d{4}-\d\d-\d\d\.json/);
     expect(backup.tables.pass_entries.length).toBeGreaterThan(0);

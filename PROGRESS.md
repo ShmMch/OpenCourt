@@ -16,17 +16,18 @@ Read this first in a new session, then ARCHITECTURE.md and DEVELOPMENT_PLAN.md.
 - Not built: reminders, email and preferences. Email needs the domain first.
 
 ## Next steps (each needs approval)
+0. Blog posts (branch `platform/blog-posts`): apply `0009_posts.sql` to staging, then merge to `stg`; apply it to production before the release to `main`.
 1. The owner signs in on the new domain and checks `/admin`.
 2. Decide the date of the switch. Sign-up for the games of 3 January 2027 opens on the new site on 2 January at 20:00 Israel time. If the present site also takes names for them, there will be two lists.
 3. Rehearse a restore on staging with Time Travel.
 
-## Tests run (26 December 2026)
+## Tests run (28 December 2026, branch `platform/blog-posts`)
 
 | Suite | Result |
 |---|---|
 | Type check | pass |
-| Unit, API and database (Vitest, local D1) | 224 of 224 |
-| Browser (Playwright, Chromium, desktop and 360 px) | 54 of 54 |
+| Unit, API and database (Vitest, local D1) | 230 of 230 |
+| Browser (Playwright, Chromium, desktop and 360 px) | 56 of 56 |
 | `wrangler deploy --dry-run`, staging and production | pass |
 
 Five rules were broken on purpose (13th player, queue jump, late return of an entry, pass window, a moderator promoting). Tests failed each time, as they should.
@@ -49,6 +50,7 @@ Five rules were broken on purpose (13th player, queue jump, late return of an en
 Launch, following DEPLOYMENT.md section 2.
 
 ## Things to know
+- Posts written in `/admin` live in the table `posts` and are added after the built-in ones from `js/content.js`, whose numbers are used by links and must not change.
 - Once a section was edited in `/admin`, changes to its text in `index.html` or `js/content.js` no longer show on our own server.
 - `build.mjs` stops with a clear message if the sign-up URL or its check in `js/app.js` changes, or if a page uses an inline handler such as `onclick`. Fix the cause; do not remove the check.
 - New top-level public folders must be added to `PUBLIC_DIRS` in `build.mjs`.

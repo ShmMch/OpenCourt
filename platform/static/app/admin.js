@@ -14,7 +14,7 @@ const ACTION = {
   'user.edited': 'עריכת פרטים', 'user.status': 'שינוי סטטוס', 'user.role': 'שינוי תפקיד', 'user.note_added': 'הערה חדשה',
   'user.deleted': 'מחיקת חשבון עצמית', 'users.exported': 'ייצוא רשימת חברות', 'admin.bootstrapped': 'מינוי מנהלת־העל הראשונה',
   'series.edited': 'שינוי משחק שבועי', 'series.deleted': 'מחיקת שבועות עתידיים', 'event.created': 'משחק חדש', 'event.edited': 'עריכת משחק', 'event.published': 'פרסום משחק', 'event.cancelled': 'ביטול משחק', 'event.draft': 'החזרת משחק לטיוטה', 'event.auto_published': 'פרסום אוטומטי', 'event.deleted': 'מחיקת טיוטה',
-  'settings.saved': 'שינוי הגדרות', 'data.purged': 'מחיקת פרטים ישנים', 'backup.downloaded': 'הורדת גיבוי', 'content.saved': 'עדכון תוכן האתר', 'report.exported': 'ייצוא דוח', 'message.sent': 'הודעה נשלחה', 'message.withdrawn': 'הודעה הוסרה', 'interest.exported': 'ייצוא מתעניינות בכדורגל', 'interest.removed': 'הסרת מתעניינת בכדורגל', 'event.exported': 'ייצוא רשימת שחקניות', 'registration.added': 'הוספת שחקנית', 'registration.cancelled': 'הסרת שחקנית', 'registration.promoted': 'הכנסה מרשימת ההמתנה',
+  'settings.saved': 'שינוי הגדרות', 'data.purged': 'מחיקת פרטים ישנים', 'backup.downloaded': 'הורדת גיבוי', 'content.saved': 'עדכון תוכן האתר', 'post.published': 'פרסום או עדכון פוסט', 'post.saved': 'שמירת פוסט כטיוטה', 'post.deleted': 'מחיקת פוסט', 'report.exported': 'ייצוא דוח', 'message.sent': 'הודעה נשלחה', 'message.withdrawn': 'הודעה הוסרה', 'interest.exported': 'ייצוא מתעניינות בכדורגל', 'interest.removed': 'הסרת מתעניינת בכדורגל', 'event.exported': 'ייצוא רשימת שחקניות', 'registration.added': 'הוספת שחקנית', 'registration.cancelled': 'הסרת שחקנית', 'registration.promoted': 'הכנסה מרשימת ההמתנה',
   'pass.created': 'מנוי חדש', 'pass.freeze': 'הקפאת מנוי', 'pass.unfreeze': 'ביטול הקפאה', 'pass.end': 'סיום מנוי', 'pass.paid': 'עדכון תשלום', 'pass.correct': 'תיקון כניסות'
 };
 
@@ -165,6 +165,7 @@ function describe(e) {
   if (e.action === 'users.exported' || e.action === 'interest.exported' || e.action === 'report.exported') return `${d.rows} שורות`;
   if (e.action.startsWith('message.') && !e.target) return AUDIENCE[d.audience];
   if (e.action === 'content.saved') return d.section === 'faq' ? 'שאלות ותשובות' : 'כללי הקהילה';
+  if (e.action.startsWith('post.')) return d.title;
   const weeks = d.weeks ? ` · ${d.weeks} שבועות` : '';
   if (e.startsAt) return gameTime(e.startsAt) + weeks;
   if (e.action === 'series.deleted') return `${d.title}, החל מ${gameTime(d.startsAt)}${weeks}`;

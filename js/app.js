@@ -21,15 +21,16 @@ function renderFaq(list) {
 renderFaq(faqs);
 
 const postsBox = document.getElementById('posts');
-posts.forEach((p, i) => {
+function postCard(p, i) {
   const c = el('article', 'post-card' + (p.featured ? ' featured' : ''));
   const band = el('div', 'post-band ' + p.band); band.innerHTML = ballSvg;
   const b = el('div', 'post-body');
   const m = el('div', 'meta'); m.append(el('span', 'chip', p.tag), el('span', null, p.read));
   const btn = el('button', 'linkish', 'להמשך קריאה'); btn.type = 'button'; btn.addEventListener('click', () => openPost(i));
   b.append(m, el('h3', null, p.title), el('p', null, p.lede), btn);
-  c.append(band, b); postsBox.append(c);
-});
+  c.append(band, b); return c;
+}
+postsBox.append(...posts.map(postCard));
 
 function renderBlock(blk) {
   const [k] = blk;
