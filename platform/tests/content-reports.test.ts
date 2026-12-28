@@ -74,6 +74,16 @@ describe('blog posts', () => {
     expect(r.map(x => x.status).sort()).toEqual([200, 409]);
     expect((await t.db.prepare('SELECT count(*) AS n FROM audit_logs').first<any>()).n).toBe(2);
   });
+  it('a new wording for a built-in post is always live, is saved once, and can be undone', async () => {
+    expect((await add({ state: 'draft' }, 'builtin-0')).status).toBe(400);
+    const r = await Promise.all([add({ title: 'אחת' }, 'builtin-0'), add({ title: 'שתיים' }, 'builtin-0')]);
+    expect(r.map(x => x.status).sort()).toEqual([200, 409]);
+    expect((await change('builtin-0', 1, { state: 'draft' })).status).toBe(400);
+    expect((await change('builtin-0', 1, { title: 'נוסח חדש' })).status).toBe(200);
+    expect(await shown()).toEqual([expect.objectContaining({ id: 'builtin-0', title: 'נוסח חדש' })]);
+    expect((await call(admin.cookie, 'DELETE', '/api/admin/content/posts/builtin-0')).status).toBe(200);
+    expect(await shown()).toEqual([]);
+  });
   it('refuses tags, missing parts and texts that are too long, and accepts a long post', async () => {
     for (const over of [{ body: '<img src=x onerror=alert(1)>' }, { title: '' }, { lede: ' ' }, { body: 'א'.repeat(20001) }, { state: 'live' }, { tag: 'א'.repeat(31) }]) expect((await add(over)).status, JSON.stringify(over).slice(0, 40)).toBe(400);
     expect((await add({}, 'not-an-id')).status).toBe(400);
@@ -83,10 +93,21 @@ describe('blog posts', () => {
 });
 
 describe('the text of a post', () => {
-  const blocks = new Function(readFileSync(new URL('../../js/post-text.js', import.meta.url), 'utf8') + 'return postBlocks')() as (s: string) => unknown[];
+  const js = (f: string) => readFileSync(new URL('../../js/' + f, import.meta.url), 'utf8');
+  const { blocks, back, posts } = new Function(js('content.js') + js('post-text.js') + 'return { blocks: postBlocks, back: postText, posts }')() as { blocks: (s: string) => any[]; back: (b: any[]) => string; posts: any[] };
+  it('of every built-in post survives the editor unchanged', () => {
+    expect(posts.length).toBeGreaterThan(5);
+    // In the editor the bold start of an item is written between asterisks.
+    const same = (b: any[]) => b.map(x => x[0] === 'ul' ? ['ul', x[1].map(([bold, t]: string[]) => ['', (bold!.trim() ? `*${bold!.trim()}* ` : '') + t!.trim()])] : x);
+    for (const p of posts) {
+      expect(blocks(back(p.body)), p.title).toEqual(same(p.body));
+      expect(back(p.body)).not.toMatch(/<[a-z!/?]/i);
+      expect(Math.max(p.title.length - 150, p.lede.length - 500, p.tag.length - 30, back(p.body).length - 20000), p.title).toBeLessThanOrEqual(0);
+    }
+  });
   it('becomes paragraphs, headings, lists and links', () => {
-    expect(blocks('פתיחה\n\n# כותרת\n- חולצה: לבנה\n- מים\nסוף\nלסרטון: https://youtu.be/x?a=1\nhttps://example.com/')).toEqual([
-      ['p', 'פתיחה'], ['h', 'כותרת'], ['ul', [['חולצה: ', 'לבנה'], ['', 'מים']]], ['p', 'סוף'], ['a', 'לסרטון', 'https://youtu.be/x?a=1'], ['a', 'לקישור', 'https://example.com/']]);
+    expect(blocks('פתיחה\n\n# כותרת\n- *חולצה:* לבנה\n- מים\nסוף\nלסרטון: https://youtu.be/x?a=1\nhttps://example.com/')).toEqual([
+      ['p', 'פתיחה'], ['h', 'כותרת'], ['ul', [['', '*חולצה:* לבנה'], ['', 'מים']]], ['p', 'סוף'], ['a', 'לסרטון', 'https://youtu.be/x?a=1'], ['a', 'לקישור', 'https://example.com/']]);
   });
   it('only https addresses on their own line become links', () => {
     for (const s of ['לחצי: javascript:alert(1)', 'http://example.com', 'ראי https://example.com/ ואז חזרי', 'https://', '-5 מעלות']) expect(blocks(s)).toEqual([['p', s]]);

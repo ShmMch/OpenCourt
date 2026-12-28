@@ -1,5 +1,5 @@
 import { postsView } from './posts.js';
-import { api, busy, button, el, field, when } from './ui.js';
+import { api, busy, button, el, field, script, when } from './ui.js';
 
 const SECTION = { faq: ['שאלות ותשובות', 'שאלה', 'תשובה'], rules: ['כללי הקהילה', 'כלל', 'הסבר'] };
 
@@ -9,7 +9,7 @@ async function builtIn(section) {
     const page = new DOMParser().parseFromString(await (await fetch('/')).text(), 'text/html');
     return [...page.querySelectorAll('.rules li')].map(li => ({ title: li.querySelector('h3').textContent, body: li.querySelector('p').textContent }));
   }
-  if (typeof faqs === 'undefined') await new Promise((ok, no) => document.head.append(el('script', { src: '/js/content.js', on: { load: ok, error: no } })));
+  await script('/js/content.js');
   return faqs.map(([title, body, post]) => ({ title, body, ...(post == null ? {} : { post }) }));
 }
 

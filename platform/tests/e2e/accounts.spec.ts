@@ -296,6 +296,36 @@ test('administrator writes a blog post, corrects it, takes it down and deletes i
   await expect(row).toHaveCount(0);
 });
 
+test('administrator edits a built-in post and brings the original back', async ({ page }, info) => {
+  const p = info.project.name, n = ({ desktop: 1, mobile: 2, firefox: 3, webkit: 4 } as Record<string, number>)[p]!, title = `נוסח חדש ${p}`;
+  page.on('dialog', d => d.accept());
+  await as(page, p, 'super');
+  const open = async () => { await page.goto('/admin'); await page.getByRole('tab', { name: 'תוכן האתר' }).click(); await page.getByLabel('מה לערוך').selectOption('posts'); };
+  await page.goto('/#blog');
+  const card = page.locator('.post-card h3', { hasText: '' }), before = await card.allTextContents(), original = before[n]!;
+  await card.nth(n).locator('xpath=..').getByRole('button').click();
+  const text = await page.locator('#a-body').innerText();
+
+  await open();
+  await page.locator('.roster li', { hasText: original }).getByRole('button', { name: 'עריכה' }).click();
+  await expect(page.getByRole('button', { name: /טיוטה|מחיקת|המקורי/ })).toHaveCount(0);
+  await page.getByLabel('כותרת', { exact: true }).fill(title);
+  await page.getByRole('button', { name: 'שמירה ועדכון באתר' }).click();
+  await expect(page.locator('#panel [role=status]')).toHaveText('הפוסט באתר.');
+
+  await page.goto('/404-first'); await page.goto('/#post-builtin-' + n);
+  await expect(page.locator('#a-title')).toHaveText(title);
+  // Saving from the editor changed nothing but the title.
+  expect((await page.locator('#a-body').innerText()).replace(/\s+/g, ' ')).toBe(text.replace(/\s+/g, ' '));
+
+  await open();
+  await page.locator('.roster li', { hasText: title }).getByRole('button', { name: 'עריכה' }).click();
+  await page.getByRole('button', { name: 'חזרה לנוסח המקורי' }).click();
+  await expect(page.locator('#panel [role=status]')).toHaveText('הנוסח המקורי חזר לאתר.');
+  await page.goto('/404-first'); await page.goto('/#post-builtin-' + n);
+  await expect(page.locator('#a-title')).toHaveText(original);
+});
+
 test('a signed-in member registers through her account, and a cancelled game lists the guests to tell', async ({ browser }, info) => {
   const p = info.project.name, use = info.project.use as object;
   const admin = await (await browser.newContext(use)).newPage(), member = await (await browser.newContext(use)).newPage();

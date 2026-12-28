@@ -35,8 +35,8 @@ postsBox.append(...posts.map(postCard));
 function renderBlock(blk) {
   const [k] = blk;
   if (k === 'h') return el('h3', null, blk[1]);
-  if (k === 'p') return el('p', null, blk[1]);
-  if (k === 'ul') { const u = el('ul'); blk[1].forEach(([b, t]) => { const li = el('li'); li.append(el('b', null, b), document.createTextNode(t)); u.append(li); }); return u; }
+  if (k === 'p') return boldInto(el('p'), blk[1]);
+  if (k === 'ul') { const u = el('ul'); blk[1].forEach(([b, t]) => { const li = el('li'); if (b) li.append(el('b', null, b)); u.append(boldInto(li, t)); }); return u; }
   if (k === 'dl') { const d = el('dl'); blk[1].forEach(([t, x]) => { const w = el('div'); w.append(el('dt', null, t), el('dd', null, x)); d.append(w); }); return d; }
   if (k === 'tip') { const t = el('div', 'tipbox'); t.append(el('b', null, blk[1]), el('p', null, blk[2])); return t; }
   if (k === 'a') { const a = el('a', 'extlink', blk[1]); a.href = blk[2]; a.target = '_blank'; a.rel = 'noopener'; return a; }
