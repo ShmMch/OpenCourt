@@ -274,6 +274,9 @@ test('administrator writes a blog post, corrects it, takes it down and deletes i
   await page.goto('/404-first'); await page.goto(link);
   await expect(page.locator('#a-title')).toHaveText(title);
   await expect(page.locator('#a-body li')).toHaveCount(2);
+  await expect(page.locator('.game-card').first()).toBeVisible(); // the games load above the post and push it down
+  await page.waitForTimeout(1500);
+  await expect(page.locator('#a-title')).toBeInViewport();
   await page.screenshot({ path: `test-results/post-${p}.png` });
   await page.locator('#back').click();
   await expect(page.locator('.post-card').first()).toHaveClass(/featured/);
