@@ -40,8 +40,8 @@ No history moves from Google Sheets. The new site starts empty, and the sheet st
 1. Add `opencourt.co.il` to Cloudflare (done on 28 December 2026). The owner enters the two nameservers at LiveDNS: `kimora.ns.cloudflare.com` and `lennox.ns.cloudflare.com`.
 2. Create the database `opencourt-production` and apply all files from `platform/migrations/`. Add it to `env.production` in `wrangler.jsonc`. Done on 28 December 2026.
 3. Create a Turnstile widget for the domain. In Google, add a second OAuth client with the redirect address `https://opencourt.co.il/api/auth/callback/google`.
-4. Create the Worker `opencourt-production`, built from `main`: as in section 1, with build command `npm run build:production`, deploy command `npx wrangler deploy --env production`, and **preview builds off**. Done on 28 December 2026, with the two robot check secrets. The four secrets for accounts (section 3) are still missing.
-5. Connect `opencourt.co.il` to the Worker now, before anyone knows the address. Google sign-in and the robot check work only on the address they were registered for, so nothing below works on `workers.dev`.
+4. Create the Worker `opencourt-production`, built from `main`: as in section 1, with build command `npm run build:production`, deploy command `npx wrangler deploy --env production`, and **preview builds off**. Done on 28 December 2026, with the two robot check secrets. The four secrets for accounts (section 3) were added the same day.
+5. Connect `opencourt.co.il` to the Worker now, before anyone knows the address (done on 28 December 2026). Google sign-in and the robot check work only on the address they were registered for, so nothing below works on `workers.dev`.
 6. `https://opencourt.co.il/api/health` must show `"env":"production"`, `"accounts":true` and `"robotCheck":true`. Without the robot check production refuses every sign-up.
 7. The owner signs in, becomes super administrator, appoints a second one, chooses when old details are deleted, creates the next games and downloads a first backup. Accounts from staging do not move.
 8. Try a sign-up and a cancellation from a phone, with made-up details.
@@ -65,7 +65,7 @@ Until this is done the site works normally and `/account` says accounts are not 
 2. **Google login.** At <https://console.cloud.google.com> create a project, fill in the consent screen (audience **External**) and publish it. Then create an OAuth client of type **Web application** with this redirect address:
 
    `https://opencourt-staging.opencourt-il.workers.dev/api/auth/callback/google`
-3. **Secrets.** In the `opencourt-staging` Worker > **Settings > Variables and Secrets**, add four entries of type **Secret**:
+3. **Secrets.** In the `opencourt-staging` Worker > **Settings > Variables and Secrets**, add four entries of type **Secret**. Not **Text**: a text entry is visible in the dashboard, and the next deploy deletes it:
 
 | Name | Value |
 |---|---|
