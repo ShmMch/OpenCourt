@@ -36,4 +36,10 @@ test('account and administration have no detectable accessibility problems', asy
     await page.waitForLoadState('networkidle');
     await check(page, name);
   }
+  await tabs.filter({ hasText: 'תוכן האתר' }).click();
+  await page.getByLabel('מה לערוך').selectOption('posts');
+  await page.getByRole('button', { name: 'פוסט חדש' }).click();
+  await page.getByRole('button', { name: '+ כותרת ביניים' }).click();
+  await page.getByRole('button', { name: '+ רשימה' }).click();
+  await check(page, 'post editor');
 });

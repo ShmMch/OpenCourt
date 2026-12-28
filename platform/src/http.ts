@@ -82,3 +82,6 @@ const cell = (v: unknown) => {
 export const csv = (c: Context, name: string, rows: unknown[][]) => c.body('\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n'), 200, {
   'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${name}"`
 });
+
+// The page shows everything as plain text. Tags are refused so that nobody publishes them by mistake.
+export const plain = (max: number) => z.string().trim().min(2).max(max).refine(s => !/<[a-z!/?]/i.test(s));

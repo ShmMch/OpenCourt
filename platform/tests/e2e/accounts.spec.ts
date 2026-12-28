@@ -251,6 +251,81 @@ test('administrator edits the questions, brings back an older version and reads 
   await page.screenshot({ path: `test-results/reports-${p}.png`, fullPage: true });
 });
 
+test('administrator writes a blog post, corrects it, takes it down and deletes it', async ({ page }, info) => {
+  const p = info.project.name, title = `אימון קליעות ${p}`;
+  page.on('dialog', d => d.accept());
+  await as(page, p, 'super');
+  const open = async () => { await page.goto('/admin'); await page.getByRole('tab', { name: 'תוכן האתר' }).click(); await page.getByLabel('מה לערוך').selectOption('posts'); };
+  await open();
+  await page.getByRole('button', { name: 'פוסט חדש' }).click();
+  await page.getByLabel('כותרת', { exact: true }).fill(title);
+  await page.getByLabel('פתיח').fill('שלושה תרגילים לבית');
+  await page.getByLabel('הפוסט', { exact: true }).fill('מתחילות בחימום.');
+  await page.getByRole('button', { name: '+ כותרת ביניים' }).click();
+  await page.getByRole('button', { name: '+ רשימה' }).click();
+  await expect(page.locator('.post-preview h4')).toHaveText('כותרת ביניים');
+  await expect(page.locator('.post-preview li')).toHaveCount(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  await page.screenshot({ path: `test-results/post-editor-${p}.png`, fullPage: true });
+  await page.getByRole('button', { name: 'פרסום באתר' }).click();
+  await expect(page.locator('#panel [role=status]')).toHaveText('הפוסט באתר.');
+  const link = (await page.getByRole('link', { name: 'צפייה באתר' }).getAttribute('href'))!;
+
+  await page.goto('/404-first'); await page.goto(link);
+  await expect(page.locator('#a-title')).toHaveText(title);
+  await expect(page.locator('#a-body li')).toHaveCount(2);
+  await expect(page.locator('.game-card').first()).toBeVisible(); // the games load above the post and push it down
+  await page.waitForTimeout(1500);
+  await expect(page.locator('#a-title')).toBeInViewport();
+  await page.screenshot({ path: `test-results/post-${p}.png` });
+  await page.locator('#back').click();
+  await expect(page.locator('.post-card').first()).toHaveClass(/featured/);
+  await page.locator('.post-card', { hasText: title }).getByRole('button').click();
+  await expect(page.locator('#a-lede')).toHaveText('שלושה תרגילים לבית');
+  await page.locator('[data-post="0"]').first().click(); // links to the built-in posts still open the right one
+  await expect(page.locator('#a-title')).toContainText('חוקי המשחק');
+
+  await open();
+  const row = page.locator('.roster li', { hasText: title });
+  await row.getByRole('button', { name: 'עריכה' }).click();
+  await page.getByRole('button', { name: 'הסרה מהאתר ושמירה כטיוטה' }).click();
+  await expect(row).toContainText('טיוטה');
+  await row.getByRole('button', { name: 'עריכה' }).click();
+  await page.getByRole('button', { name: 'מחיקת הפוסט' }).click();
+  await expect(page.locator('#panel [role=status]')).toHaveText('הפוסט נמחק.');
+  await expect(row).toHaveCount(0);
+});
+
+test('administrator edits a built-in post and brings the original back', async ({ page }, info) => {
+  const p = info.project.name, n = ({ desktop: 1, mobile: 2, firefox: 3, webkit: 4 } as Record<string, number>)[p]!, title = `נוסח חדש ${p}`;
+  page.on('dialog', d => d.accept());
+  await as(page, p, 'super');
+  const open = async () => { await page.goto('/admin'); await page.getByRole('tab', { name: 'תוכן האתר' }).click(); await page.getByLabel('מה לערוך').selectOption('posts'); };
+  await page.goto('/#blog');
+  const card = page.locator('.post-card h3', { hasText: '' }), before = await card.allTextContents(), original = before[n]!;
+  await card.nth(n).locator('xpath=..').getByRole('button').click();
+  const text = await page.locator('#a-body').innerText();
+
+  await open();
+  await page.locator('.roster li', { hasText: original }).getByRole('button', { name: 'עריכה' }).click();
+  await expect(page.getByRole('button', { name: /טיוטה|מחיקת|המקורי/ })).toHaveCount(0);
+  await page.getByLabel('כותרת', { exact: true }).fill(title);
+  await page.getByRole('button', { name: 'שמירה ועדכון באתר' }).click();
+  await expect(page.locator('#panel [role=status]')).toHaveText('הפוסט באתר.');
+
+  await page.goto('/404-first'); await page.goto('/#post-builtin-' + n);
+  await expect(page.locator('#a-title')).toHaveText(title);
+  // Saving from the editor changed nothing but the title.
+  expect((await page.locator('#a-body').innerText()).replace(/\s+/g, ' ')).toBe(text.replace(/\s+/g, ' '));
+
+  await open();
+  await page.locator('.roster li', { hasText: title }).getByRole('button', { name: 'עריכה' }).click();
+  await page.getByRole('button', { name: 'חזרה לנוסח המקורי' }).click();
+  await expect(page.locator('#panel [role=status]')).toHaveText('הנוסח המקורי חזר לאתר.');
+  await page.goto('/404-first'); await page.goto('/#post-builtin-' + n);
+  await expect(page.locator('#a-title')).toHaveText(original);
+});
+
 test('a signed-in member registers through her account, and a cancelled game lists the guests to tell', async ({ browser }, info) => {
   const p = info.project.name, use = info.project.use as object;
   const admin = await (await browser.newContext(use)).newPage(), member = await (await browser.newContext(use)).newPage();

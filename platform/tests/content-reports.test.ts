@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { addUser, caller, makeEnv } from './helpers';
 
@@ -12,12 +13,12 @@ describe('content', () => {
   const shown = () => json(call(null, 'GET', '/api/content'));
 
   it('the site shows the newest version of each section, and keeps the older ones', async () => {
-    expect(await shown()).toEqual({ ok: true, faq: null, rules: null });
+    expect(await shown()).toEqual({ ok: true, faq: null, rules: null, posts: [] });
     expect((await save(0, [item('ראשונה'), { ...item('שנייה'), post: 2 }])).status).toBe(200);
     expect((await save(0, [item('כלל')], 'rules')).status).toBe(200);
     const v = (await json(call(admin.cookie, 'GET', '/api/admin/content/faq'))).versions;
     await save(v[0].id, [item('חדשה', 'שורה\nשנייה')]);
-    expect(await shown()).toEqual({ ok: true, faq: [item('חדשה', 'שורה\nשנייה')], rules: [item('כלל')] });
+    expect(await shown()).toEqual({ ok: true, faq: [item('חדשה', 'שורה\nשנייה')], rules: [item('כלל')], posts: [] });
     expect((await json(call(admin.cookie, 'GET', '/api/admin/content/faq'))).versions.map((x: any) => x.items.length)).toEqual([1, 2]);
   });
   it('two editors cannot overwrite each other', async () => {
@@ -33,6 +34,83 @@ describe('content', () => {
     expect((await save(0, Array.from({ length: 30 }, (_, i) => item(`שאלה ${i} < 12 & "מתנ״ס"`, 'א'.repeat(2500))))).status).toBe(200);
     expect((await save(0, [])).status).toBe(400);
     expect((await save(0, [item('שאלה')], 'home')).status).toBe(404);
+  });
+});
+
+describe('blog posts', () => {
+  const post = (over = {}) => ({ title: 'פוסט חדש', tag: 'עדכון', lede: 'פתיח קצר', body: '# כותרת\nפסקה', state: 'published', ...over });
+  const add = (over = {}, id: string = crypto.randomUUID()) => call(admin.cookie, 'POST', '/api/admin/content/posts', { id, ...post(over) });
+  const change = (id: string, version: number, over = {}) => call(admin.cookie, 'PUT', '/api/admin/content/posts/' + id, { ...post(over), version });
+  const shown = async () => (await json(call(null, 'GET', '/api/content'))).posts;
+  const all = async () => (await json(call(admin.cookie, 'GET', '/api/admin/content/posts'))).posts;
+
+  it('shows published posts only, newest first, without who wrote them', async () => {
+    const a = crypto.randomUUID(), b = crypto.randomUUID();
+    await add({ title: 'ראשון' }, a); await t.db.prepare("UPDATE posts SET published_at = '2026-01-01' WHERE id = ?").bind(a).run();
+    await add({ title: 'שני' }, b); await add({ title: 'טיוטה', state: 'draft' });
+    expect(await shown()).toEqual([{ id: b, title: 'שני', tag: 'עדכון', lede: 'פתיח קצר', body: '# כותרת\nפסקה' }, expect.objectContaining({ id: a })]);
+    expect(await all()).toHaveLength(3);
+  });
+  it('a draft is published, corrected in place, taken down and deleted', async () => {
+    const id = crypto.randomUUID();
+    await add({ state: 'draft' }, id); expect(await shown()).toEqual([]);
+    expect((await change(id, 1)).status).toBe(200);
+    await t.db.prepare("UPDATE posts SET published_at = '2026-01-01'").run();
+    await change(id, 2, { title: 'מתוקן' });
+    expect((await all())[0]).toMatchObject({ title: 'מתוקן', publishedAt: '2026-01-01', version: 3 });
+    await change(id, 3, { state: 'draft' }); expect(await shown()).toEqual([]);
+    expect((await call(admin.cookie, 'DELETE', '/api/admin/content/posts/' + id)).status).toBe(200);
+    expect(await all()).toEqual([]);
+    expect((await change(id, 4)).status).toBe(404);
+    expect((await call(admin.cookie, 'DELETE', '/api/admin/content/posts/' + id)).status).toBe(404);
+    const { results } = await t.db.prepare('SELECT action FROM audit_logs ORDER BY id').all<any>();
+    expect(results.map(r => r.action)).toEqual(['post.saved', 'post.published', 'post.published', 'post.saved', 'post.deleted']);
+  });
+  it('a repeated request adds one post, and two editors cannot overwrite each other', async () => {
+    const id = crypto.randomUUID();
+    await Promise.all([add({}, id), add({}, id)]);
+    expect(await all()).toHaveLength(1);
+    const r = await Promise.all([change(id, 1, { title: 'אחת' }), change(id, 1, { title: 'שתיים' })]);
+    expect(r.map(x => x.status).sort()).toEqual([200, 409]);
+    expect((await t.db.prepare('SELECT count(*) AS n FROM audit_logs').first<any>()).n).toBe(2);
+  });
+  it('a new wording for a built-in post is always live, is saved once, and can be undone', async () => {
+    expect((await add({ state: 'draft' }, 'builtin-0')).status).toBe(400);
+    const r = await Promise.all([add({ title: 'אחת' }, 'builtin-0'), add({ title: 'שתיים' }, 'builtin-0')]);
+    expect(r.map(x => x.status).sort()).toEqual([200, 409]);
+    expect((await change('builtin-0', 1, { state: 'draft' })).status).toBe(400);
+    expect((await change('builtin-0', 1, { title: 'נוסח חדש' })).status).toBe(200);
+    expect(await shown()).toEqual([expect.objectContaining({ id: 'builtin-0', title: 'נוסח חדש' })]);
+    expect((await call(admin.cookie, 'DELETE', '/api/admin/content/posts/builtin-0')).status).toBe(200);
+    expect(await shown()).toEqual([]);
+  });
+  it('refuses tags, missing parts and texts that are too long, and accepts a long post', async () => {
+    for (const over of [{ body: '<img src=x onerror=alert(1)>' }, { title: '' }, { lede: ' ' }, { body: 'א'.repeat(20001) }, { state: 'live' }, { tag: 'א'.repeat(31) }]) expect((await add(over)).status, JSON.stringify(over).slice(0, 40)).toBe(400);
+    expect((await add({}, 'not-an-id')).status).toBe(400);
+    expect(await all()).toEqual([]);
+    expect((await add({ body: 'א'.repeat(20000) })).status).toBe(200);
+  });
+});
+
+describe('the text of a post', () => {
+  const js = (f: string) => readFileSync(new URL('../../js/' + f, import.meta.url), 'utf8');
+  const { blocks, back, posts } = new Function(js('content.js') + js('post-text.js') + 'return { blocks: postBlocks, back: postText, posts }')() as { blocks: (s: string) => any[]; back: (b: any[]) => string; posts: any[] };
+  it('of every built-in post survives the editor unchanged', () => {
+    expect(posts.length).toBeGreaterThan(5);
+    // In the editor the bold start of an item is written between asterisks.
+    const same = (b: any[]) => b.map(x => x[0] === 'ul' ? ['ul', x[1].map(([bold, t]: string[]) => ['', (bold!.trim() ? `*${bold!.trim()}* ` : '') + t!.trim()])] : x);
+    for (const p of posts) {
+      expect(blocks(back(p.body)), p.title).toEqual(same(p.body));
+      expect(back(p.body)).not.toMatch(/<[a-z!/?]/i);
+      expect(Math.max(p.title.length - 150, p.lede.length - 500, p.tag.length - 30, back(p.body).length - 20000), p.title).toBeLessThanOrEqual(0);
+    }
+  });
+  it('becomes paragraphs, headings, lists and links', () => {
+    expect(blocks('פתיחה\n\n# כותרת\n- *חולצה:* לבנה\n- מים\nסוף\nלסרטון: https://youtu.be/x?a=1\nhttps://example.com/')).toEqual([
+      ['p', 'פתיחה'], ['h', 'כותרת'], ['ul', [['', '*חולצה:* לבנה'], ['', 'מים']]], ['p', 'סוף'], ['a', 'לסרטון', 'https://youtu.be/x?a=1'], ['a', 'לקישור', 'https://example.com/']]);
+  });
+  it('only https addresses on their own line become links', () => {
+    for (const s of ['לחצי: javascript:alert(1)', 'http://example.com', 'ראי https://example.com/ ואז חזרי', 'https://', '-5 מעלות']) expect(blocks(s)).toEqual([['p', s]]);
   });
 });
 
