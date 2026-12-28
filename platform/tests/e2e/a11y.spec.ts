@@ -35,6 +35,7 @@ test('account and administration have no detectable accessibility problems', asy
     await expect(page.locator('#panel > .app-main')).not.toBeEmpty();
     await page.waitForLoadState('networkidle');
     await check(page, name);
+    await expect(page.locator('#panel'), name).not.toContainText(/null|undefined|NaN/); // an empty value shown as a word
   }
   await tabs.filter({ hasText: 'תוכן האתר' }).click();
   await page.getByLabel('מה לערוך').selectOption('posts');

@@ -257,7 +257,10 @@ test('administrator writes a blog post, corrects it, takes it down and deletes i
   await as(page, p, 'super');
   const open = async () => { await page.goto('/admin'); await page.getByRole('tab', { name: 'תוכן האתר' }).click(); await page.getByLabel('מה לערוך').selectOption('posts'); };
   await open();
+  await expect(page.getByRole('button', { name: 'פוסט חדש' })).toBeVisible();
+  await expect(page.locator('#panel')).not.toContainText(/null|undefined|false/);
   await page.getByRole('button', { name: 'פוסט חדש' }).click();
+  await expect(page.locator('#panel')).not.toContainText(/null|undefined|false/);
   await page.getByLabel('כותרת', { exact: true }).fill(title);
   await page.getByLabel('פתיח').fill('שלושה תרגילים לבית');
   await page.getByLabel('הפוסט', { exact: true }).fill('מתחילות בחימום.');
@@ -293,6 +296,7 @@ test('administrator writes a blog post, corrects it, takes it down and deletes i
   await row.getByRole('button', { name: 'עריכה' }).click();
   await page.getByRole('button', { name: 'מחיקת הפוסט' }).click();
   await expect(page.locator('#panel [role=status]')).toHaveText('הפוסט נמחק.');
+  await expect(page.locator('#panel')).not.toContainText(/null|undefined|false/);
   await expect(row).toHaveCount(0);
 });
 
