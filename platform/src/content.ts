@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { allow, fail, limit, readBody, type App } from './http';
+import { allow, fail, limit, plain, readBody, type App } from './http';
+import { postsAdmin, publishedPosts } from './posts';
 
 const SECTIONS = ['faq', 'rules'] as const;
 type Row = { id: number; section: string; items: string; created_at: string };
@@ -11,15 +12,14 @@ export const content = new Hono<App>();
 content.get('/', limit('API_LIMITER', 'content'), async c => {
   const rows = c.env.DB ? (await latest(c.env.DB)).results : [];
   const get = (s: string) => { const r = rows.find(r => r.section === s); return r ? JSON.parse(r.items) : null; };
-  return c.json({ ok: true, faq: get('faq'), rules: get('rules') });
+  return c.json({ ok: true, faq: get('faq'), rules: get('rules'), posts: c.env.DB ? await publishedPosts(c.env.DB) : [] });
 });
 
 /** Mounted under /api/admin/content. */
 export const contentAdmin = new Hono<App>();
 contentAdmin.use(allow('content.edit'));
+contentAdmin.route('/posts', postsAdmin);
 
-// The page shows everything as plain text. Tags are refused so that nobody publishes them by mistake.
-const plain = (max: number) => z.string().trim().min(2).max(max).refine(s => !/<[a-z!/?]/i.test(s));
 const Save = z.object({
   base: z.number().int().min(0),
   items: z.array(z.object({ title: plain(200), body: plain(3000), post: z.number().int().min(0).max(99).optional() })).min(1).max(40)

@@ -19,6 +19,10 @@ export async function api(method, url, body) {
   } catch { return { ok: false, status: 0, message: 'אין חיבור כרגע. נסי שוב בעוד רגע.' }; }
 }
 
+const loading = {};
+/** Loads one of the site's plain scripts, once. */
+export const script = src => loading[src] ??= new Promise((ok, no) => document.head.append(el('script', { src, on: { load: ok, error: e => { delete loading[src]; no(e); } } })));
+
 export const field = (label, input) => el('label', { class: 'field' }, label, input);
 export const STATUS = { pending: 'ממתינה לאישור', active: 'פעילה', rejected: 'לא אושרה', suspended: 'מושעית' };
 export const ROLE = { member: 'חברה', moderator: 'רכזת', admin: 'מנהלת', super: 'מנהלת־על' };

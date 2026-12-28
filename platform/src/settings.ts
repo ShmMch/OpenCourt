@@ -54,7 +54,7 @@ settings.put('/', async c => {
 });
 
 // Parents before children, so a restore can insert in this order. Sessions are left out: nobody can sign in with a backup.
-export const BACKUP_TABLES = ['users', 'accounts', 'user_notes', 'events', 'passes', 'registrations', 'pass_entries', 'interests', 'announcements', 'notifications', 'content_versions', 'settings', 'past_payments', 'audit_logs'];
+export const BACKUP_TABLES = ['users', 'accounts', 'user_notes', 'events', 'passes', 'registrations', 'pass_entries', 'interests', 'announcements', 'notifications', 'content_versions', 'posts', 'settings', 'past_payments', 'audit_logs'];
 settings.get('/backup.json', async c => {
   const db = c.env.DB!, now = new Date().toISOString();
   const res = await db.batch(BACKUP_TABLES.map(t => db.prepare(`SELECT * FROM ${t}`)));

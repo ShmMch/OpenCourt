@@ -2,6 +2,7 @@
 
 ## Unreleased
 ### Added
+- Administrators write blog posts in the administration area: drafts, preview, a direct link to each post, taking a post down, and new wordings for the built-in posts with a way back to the original
 - Link to the account at the top of the home page (own server only)
 - Robot check (Cloudflare Turnstile) on sign-up and on the football list; off until its keys are set
 - Settings for super administrators: automatic removal of old guest details, and a backup file with a tested restore
