@@ -5,7 +5,7 @@ Everything is done in the browser. Steps follow Cloudflare's documentation as of
 | Worker | Built from | Sign-up data |
 |---|---|---|
 | `opencourt-staging` | `main`, plus a preview per branch | Test games only; previews show demo games |
-| `opencourt-production` | `production` branch only | Its own database, separate from staging. Not created yet |
+| `opencourt-production` | `production` branch only | Its own database, separate from staging. The Worker does not exist yet |
 
 Merging to `main` also updates GitHub Pages, as it always has.
 
@@ -35,8 +35,8 @@ Preview addresses are public, although search engines are told not to index them
 No history moves from Google Sheets. The new site starts empty, and the sheet stays as an archive.
 
 **Prepare, with no effect on players**
-1. The owner buys `opencourt.co.il`. Claude adds it to Cloudflare, and the owner enters the two nameservers at the registrar.
-2. Create the database `opencourt-production` and apply all files from `platform/migrations/`. Add it to `env.production` in `wrangler.jsonc`.
+1. Add `opencourt.co.il` to Cloudflare (done on 28 December 2026). The owner enters the two nameservers at LiveDNS: `kimora.ns.cloudflare.com` and `lennox.ns.cloudflare.com`.
+2. Create the database `opencourt-production` and apply all files from `platform/migrations/`. Add it to `env.production` in `wrangler.jsonc`. Done on 28 December 2026.
 3. Create a Turnstile widget for the domain. In Google, add a second OAuth client with the redirect address `https://opencourt.co.il/api/auth/callback/google`.
 4. Create the branch `production` and the Worker `opencourt-production`: as in section 1, with build command `npm run build:production`, deploy command `npx wrangler deploy --env production`, and **preview builds off**. Then add its secrets (section 6).
 5. Connect `opencourt.co.il` to the Worker now, before anyone knows the address. Google sign-in and the robot check work only on the address they were registered for, so nothing below works on `workers.dev`.
