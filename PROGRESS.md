@@ -8,16 +8,16 @@ Read this first in a new session, then ARCHITECTURE.md and DEVELOPMENT_PLAN.md.
 - An independent review on 27 December 2026 found 24 problems. They are fixed and merged (pull request 12), with four rules approved by the owner: free cancellation when placed late or when a game was moved, at most four guests per phone, and coming places freed on freeze or suspension.
 - **No history will be moved from Google Sheets** (owner's decision, 26 December 2026). The new site starts clean and the sheet stays as an archive. No import tool is needed.
 - The live site still uses Google Sheets. The parts of the home page that need our own server stay hidden there.
-- **Launch has started.** `opencourt.co.il` (registered at LiveDNS) is active on Cloudflare since 28 December 2026 and shows the Worker `opencourt-production`, which has no games yet. `/api/health` there reports production, accounts and robot check on. The address has not been announced: players still sign up on the present site.
-- The database `opencourt-production` exists, with the tables of migrations 0001 to 0008 and no rows. The Turnstile widget `opencourt-production` exists.
+- **Launch has started.** `opencourt.co.il` (registered at LiveDNS) is active on Cloudflare since 28 December 2026 and shows the Worker `opencourt-production`, which always redirects to https. `/api/health` there reports production, accounts and robot check on. The address has not been announced: players still sign up on the present site.
+- The database `opencourt-production` exists, with the tables of migrations 0001 to 0008. On 28 December 2026 the owner had the 2 accounts (both super administrators) and all 52 games copied into it from staging; sessions, the staging log and one announcement were not copied. All copied games have no place set. The Turnstile widget `opencourt-production` exists.
 - **Branches:** `stg` is for development and builds staging. `main` builds the Worker `opencourt-production`, and still feeds GitHub Pages. Moving `stg` to `main` is a release and needs the owner's approval.
 - The nightly job published weekly games on staging by itself on 28 December 2026.
 - The Google Sheet does nothing besides registration (owner, 28 December 2026).
 - Not built: reminders, email and preferences. Email needs the domain first.
 
 ## Next steps (each needs approval)
-1. Always redirect to https on the new domain.
-2. DEPLOYMENT.md section 2 from step 7: the owner signs in on the new domain and becomes super administrator.
+1. The owner signs in on the new domain and checks `/admin`.
+2. Decide the date of the switch. Sign-up for the games of 3 January 2027 opens on the new site on 2 January at 20:00 Israel time. If the present site also takes names for them, there will be two lists.
 3. Rehearse a restore on staging with Time Travel.
 
 ## Tests run (26 December 2026)
