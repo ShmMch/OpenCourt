@@ -9,14 +9,15 @@ Read this first in a new session, then ARCHITECTURE.md and DEVELOPMENT_PLAN.md.
 - **No history will be moved from Google Sheets** (owner's decision, 26 December 2026). The new site starts clean and the sheet stays as an archive. No import tool is needed.
 - The live site still uses Google Sheets. The parts of the home page that need our own server stay hidden there.
 - **Launch has started.** `opencourt.co.il` is registered at LiveDNS and was added to Cloudflare (free plan) on 28 December 2026. It becomes active once the owner enters the nameservers `kimora.ns.cloudflare.com` and `lennox.ns.cloudflare.com` at LiveDNS.
-- The database `opencourt-production` exists, with the tables of migrations 0001 to 0008 and no rows. There is no production Worker yet.
+- The database `opencourt-production` exists, with the tables of migrations 0001 to 0008 and no rows. The Turnstile widget `opencourt-production` exists.
+- **Branches:** `stg` is for development and builds staging. `main` builds the Worker `opencourt-production`, and still feeds GitHub Pages. Moving `stg` to `main` is a release and needs the owner's approval.
 - The nightly job published weekly games on staging by itself on 28 December 2026.
 - The Google Sheet does nothing besides registration (owner, 28 December 2026).
 - Not built: reminders, email and preferences. Email needs the domain first.
 
 ## Next steps (each needs approval)
 1. The owner enters the two nameservers at LiveDNS.
-2. DEPLOYMENT.md section 2, from step 3.
+2. A Google OAuth client for the new domain, the four account secrets on `opencourt-production`, then DEPLOYMENT.md section 2 from step 5.
 3. Rehearse a restore on staging with Time Travel.
 
 ## Tests run (26 December 2026)

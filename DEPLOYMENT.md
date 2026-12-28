@@ -4,10 +4,12 @@ Everything is done in the browser. Steps follow Cloudflare's documentation as of
 
 | Worker | Built from | Sign-up data |
 |---|---|---|
-| `opencourt-staging` | `main`, plus a preview per branch | Test games only; previews show demo games |
-| `opencourt-production` | `production` branch only | Its own database, separate from staging. The Worker does not exist yet |
+| `opencourt-staging` | `stg`, plus a preview per branch | Test games only; previews show demo games |
+| `opencourt-production` | `main` only, no previews | Its own database, separate from staging |
 
-Merging to `main` also updates GitHub Pages, as it always has.
+**Branches** (owner's decision, 28 December 2026): development happens on `stg`. A release is a pull request from `stg` to `main`, merged only after the owner approves. Until the switch in section 2, merging to `main` also updates the present site on GitHub Pages.
+
+The AI update workflow runs on the branch chosen when it is started, `main` by default. After it changes `main`, merge `main` back into `stg`.
 
 ## 1. Connect staging
 
@@ -18,7 +20,7 @@ Merging to `main` also updates GitHub Pages, as it always has.
 | Setting | Value |
 |---|---|
 | Worker name | `opencourt-staging` |
-| Production branch | `main` |
+| Production branch | `stg` |
 | Root directory | `platform` |
 | Build command | `npm run build:staging` |
 | Deploy command | `npx wrangler deploy --env staging` |
@@ -38,7 +40,7 @@ No history moves from Google Sheets. The new site starts empty, and the sheet st
 1. Add `opencourt.co.il` to Cloudflare (done on 28 December 2026). The owner enters the two nameservers at LiveDNS: `kimora.ns.cloudflare.com` and `lennox.ns.cloudflare.com`.
 2. Create the database `opencourt-production` and apply all files from `platform/migrations/`. Add it to `env.production` in `wrangler.jsonc`. Done on 28 December 2026.
 3. Create a Turnstile widget for the domain. In Google, add a second OAuth client with the redirect address `https://opencourt.co.il/api/auth/callback/google`.
-4. Create the branch `production` and the Worker `opencourt-production`: as in section 1, with build command `npm run build:production`, deploy command `npx wrangler deploy --env production`, and **preview builds off**. Then add its secrets (section 6).
+4. Create the Worker `opencourt-production`, built from `main`: as in section 1, with build command `npm run build:production`, deploy command `npx wrangler deploy --env production`, and **preview builds off**. Done on 28 December 2026, with the two robot check secrets. The four secrets for accounts (section 3) are still missing.
 5. Connect `opencourt.co.il` to the Worker now, before anyone knows the address. Google sign-in and the robot check work only on the address they were registered for, so nothing below works on `workers.dev`.
 6. `https://opencourt.co.il/api/health` must show `"env":"production"`, `"accounts":true` and `"robotCheck":true`. Without the robot check production refuses every sign-up.
 7. The owner signs in, becomes super administrator, appoints a second one, chooses when old details are deleted, creates the next games and downloads a first backup. Accounts from staging do not move.
@@ -53,7 +55,7 @@ No history moves from Google Sheets. The new site starts empty, and the sheet st
 
 **If something goes wrong:** point GitHub Pages back at `main` and un-pause the Google service. The old sign-up then works again. Names registered on the new site must be copied by hand from the player export.
 
-Later releases: open a pull request from `main` to `production`, review staging, merge.
+Later releases: review staging, then open a pull request from `stg` to `main`. New files in `platform/migrations/` are applied to the production database first, after approval.
 
 ## 3. Turn on accounts (staging)
 

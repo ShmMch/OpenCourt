@@ -3,7 +3,7 @@ name: Platform checks
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, stg]
 
 permissions:
   contents: read
