@@ -5,15 +5,19 @@ Read this first in a new session, then ARCHITECTURE.md and DEVELOPMENT_PLAN.md.
 ## Now
 - Phases 1 to 6 are merged and run on staging: https://opencourt-staging.opencourt-il.workers.dev
 - Turnstile is on for staging (widget `opencourt-staging`, keys set as secrets on 26 December 2026). An automated browser was refused and nothing was stored. A person has not passed it yet.
-- An independent review on 27 December 2026 found 24 problems. The branch `platform/review-fixes` fixes them, with four rules approved by the owner: free cancellation when placed late or when a game was moved, at most four guests per phone, and coming places freed on freeze or suspension.
+- An independent review on 27 December 2026 found 24 problems. They are fixed and merged (pull request 12), with four rules approved by the owner: free cancellation when placed late or when a game was moved, at most four guests per phone, and coming places freed on freeze or suspension.
 - **No history will be moved from Google Sheets** (owner's decision, 26 December 2026). The new site starts clean and the sheet stays as an archive. No import tool is needed.
 - The live site still uses Google Sheets. The parts of the home page that need our own server stay hidden there.
-- Planned domain: `opencourt.co.il`, bought by the owner from an Israeli registrar. Not bought yet.
+- **Launch has started.** `opencourt.co.il` is registered at LiveDNS and was added to Cloudflare (free plan) on 28 December 2026. It becomes active once the owner enters the nameservers `kimora.ns.cloudflare.com` and `lennox.ns.cloudflare.com` at LiveDNS.
+- The database `opencourt-production` exists, with the tables of migrations 0001 to 0008 and no rows. There is no production Worker yet.
+- The nightly job published weekly games on staging by itself on 28 December 2026.
+- The Google Sheet does nothing besides registration (owner, 28 December 2026).
 - Not built: reminders, email and preferences. Email needs the domain first.
 
 ## Next steps (each needs approval)
-1. Apply `0008_review.sql` to the staging database, then merge `platform/review-fixes`.
-2. Rehearse a restore on staging with Time Travel.
+1. The owner enters the two nameservers at LiveDNS.
+2. DEPLOYMENT.md section 2, from step 3.
+3. Rehearse a restore on staging with Time Travel.
 
 ## Tests run (26 December 2026)
 
@@ -29,7 +33,7 @@ Five rules were broken on purpose (13th player, queue jump, late return of an en
 **Measured on staging before Phase 3:** most requests use 3 to 8 ms of CPU, the Google callback 74 ms, some signed-out account checks 17 to 20 ms. The free plan allows 10 ms. Signed-out checks no longer load the login library; measure again after the merge.
 
 **Not tested:**
-- Creating a game and signing up on the real staging site; the nightly publishing job on Cloudflare
+- Signing up and cancelling on the real staging site: it has no registrations yet
 - The live Apps Script service, on purpose
 - The Rubik web font. Safari itself: only its engine (WebKit) and Firefox are tested, on GitHub, for the public pages and the look of the administration area
 - A person passing the real Turnstile check, and a restore on Cloudflare
@@ -38,8 +42,7 @@ Five rules were broken on purpose (13th player, queue jump, late return of an en
 ## Waiting for the owner
 1. Approval of the release steps above.
 2. How to measure football demand on the live site before the move: a Google Form, or wait for the new site.
-3. Does the Google Sheet do anything automatic besides registration, such as sending mail?
-4. Before launch: the domain, a choice in `/admin` > settings of when old details are deleted, and approval of each step in DEPLOYMENT.md, section 2.
+3. Before launch: a choice in `/admin` > settings of when old details are deleted, and approval of each step in DEPLOYMENT.md, section 2.
 
 ## Next
 Launch, following DEPLOYMENT.md section 2.
