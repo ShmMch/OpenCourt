@@ -1,4 +1,11 @@
 // טקסטים שנערכו בעמוד הניהול מחליפים את הטקסטים הקבועים. רק כשהאתר מחובר לשרת שלנו.
+// מי שהגיעה בקישור לפוסט: כרטיסי המשחקים נטענים מעליו ודוחפים אותו למטה. גוללים שוב, עד שהיא נוגעת בדף או שעברו 5 שניות.
+function stayOnPost() {
+  const seen = new ResizeObserver(() => toTabs()), stop = () => seen.disconnect();
+  for (const id of ['games', 'football', 'notices']) seen.observe(document.getElementById(id));
+  for (const e of ['wheel', 'touchstart', 'keydown', 'pointerdown']) addEventListener(e, stop, { once: true, passive: true });
+  setTimeout(stop, 5000);
+}
 (function siteContent() {
   if (!API_URL.startsWith('/')) return;
   for (const id of ['top-account', 'own-links']) document.getElementById(id).hidden = false;
@@ -14,7 +21,7 @@
     added.forEach(([, view], i) => posts.push({ ...view, id: added[i][0].id, band: i % 2 ? 'o' : 'p' }));
     if (added.length) postsBox.firstElementChild.after(...posts.slice(first).map((p, i) => postCard(p, first + i)));
     const linked = posts.findIndex((p, i) => location.hash === '#post-' + (p.id ?? 'builtin-' + i));
-    if (linked >= 0) openPost(linked);
+    if (linked >= 0) { openPost(linked); stayOnPost(); }
     else if (location.hash === '#beginners' && !art.hidden && changed.length) openPost(0); // כבר פתוח, בנוסח הישן
     if (changed.length && !d.faq) renderFaq(faqs); // שמות הפוסטים מופיעים גם בשאלות
     if (d.faq) renderFaq(d.faq.map(x => [x.title, x.body, x.post]));
