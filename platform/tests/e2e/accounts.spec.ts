@@ -220,7 +220,7 @@ test('administrator edits the questions, brings back an older version and reads 
   const rules = p === 'mobile', word = rules ? 'כלל' : 'שאלה';
   if (rules) await page.getByLabel('מה לערוך').selectOption('rules');
   const first = page.getByLabel(`${word} 1`, { exact: true });
-  await expect(first).toHaveValue(rules ? 'משתתפות רק נרשמות' : 'איך ומתי נרשמים למשחק?');
+  await expect(first).toHaveValue(rules ? 'משתתפות רק נרשמות' : 'איך ומתי נרשמות למשחק?');
   const count = await page.locator('.item').count();
   await first.fill('<b>לא</b>');
   await page.getByRole('button', { name: 'שמירה ופרסום' }).click();
@@ -285,7 +285,8 @@ test('administrator writes a blog post, corrects it, takes it down and deletes i
   await expect(page.locator('.post-card').first()).toHaveClass(/featured/);
   await page.locator('.post-card', { hasText: title }).getByRole('button').click();
   await expect(page.locator('#a-lede')).toHaveText('שלושה תרגילים לבית');
-  await page.locator('[data-post="0"]').first().click(); // links to the built-in posts still open the right one
+  await page.getByRole('tab', { name: 'איך זה עובד' }).click();
+  await page.locator('#how [data-post="0"]').click(); // links to the built-in posts still open the right one
   await expect(page.locator('#a-title')).toContainText('חוקי המשחק');
 
   await open();

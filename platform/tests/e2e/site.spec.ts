@@ -24,6 +24,15 @@ test('page is Hebrew, right-to-left and never scrolls sideways', async ({ page }
   }
 });
 
+test('a link to a post stays on the post when the games load late', async ({ page }) => {
+  await page.route('**/api/games/exec', async r => { await new Promise(ok => setTimeout(ok, 1500)); await r.continue(); });
+  await page.goto('/#post-builtin-2');
+  await expect(page.locator('#a-title')).toBeInViewport();
+  await expect(page.locator('.game-card').first()).toBeAttached();
+  await page.waitForTimeout(1200);
+  await expect(page.locator('#a-title')).toBeInViewport();
+});
+
 test('blog posts and FAQ render', async ({ page }) => {
   await page.goto('/#blog');
   await expect(page.locator('.post-card')).not.toHaveCount(0); // the number of posts is content, not behaviour
@@ -68,7 +77,7 @@ test('before the general opening the card says that pass holders can register', 
   await page.goto('/');
   const card = page.locator('.game-card').nth(2);
   await expect(card).toContainText('פתוח כעת לבעלות מנוי');
-  await expect(card).toContainText('הרישום הרגיל ייפתח בעוד');
+  await expect(card).toContainText('הרישום הרגיל ייפתח ב');
   await expect(card.locator('button.g-cta')).toHaveCount(0);
 });
 

@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+### Changed
+- Home page: a headline that says what, when and where; games before the survey; the exact time when sign-up opens; no "0 of 12" before that; shorter texts, outdated ones removed; no illustration on phones
+- A link to a blog post stays on the post while the games load
+
 ### Added
 - Administrators write blog posts in the administration area: drafts, preview, a direct link to each post, taking a post down, and new wordings for the built-in posts with a way back to the original
 - Link to the account at the top of the home page (own server only)

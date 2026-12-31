@@ -376,7 +376,7 @@ function makeRobotCheck(box, action) {
     const full = count >= max;
     const waits = x => x.mine && x.mine > max; // ברשימת ההמתנה
     const myWait = mine.filter(waits);
-    const status = !when ? ['', 'פרטים בקרוב'] : cancelled ? ['', 'המשחק בוטל'] : paused ? ['', 'ההרשמה סגורה כרגע'] : started ? ['', 'המשחק התחיל'] : closed ? ['', 'ההרשמה נסגרה'] : notOpen ? ['', 'ההרשמה תיפתח בקרוב'] : full ? ['full', ''] : ['open', 'ההרשמה פתוחה'];
+    const status = !when ? ['', 'פרטים בקרוב'] : cancelled ? ['', 'המשחק בוטל'] : paused ? ['', 'ההרשמה סגורה כרגע'] : started ? ['', 'המשחק התחיל'] : closed ? ['', 'ההרשמה נסגרה'] : notOpen ? ['', 'ההרשמה עוד לא נפתחה'] : full ? ['full', ''] : ['open', 'ההרשמה פתוחה'];
     if (status[0] === 'full') status[1] = waitN ? 'מלא · ' + waitN + ' בהמתנה' : 'מלא · אפשר להמתין';
     const top = el('div', 'g-top');
     top.append(el('h3', null, g.title || st.title || 'משחק כדורסל'), el('span', 'badge ' + status[0], status[1]));
@@ -399,8 +399,8 @@ function makeRobotCheck(box, action) {
     else txt.append(el('span', null, count + ' מתוך ' + max + ' נרשמו'), el('span', null, 'נותרו ' + Math.max(0, max - count) + ' מקומות'));
     meter.append(bar, txt);
     info.append(top, meta, cd);
-    if (when && !cancelled) info.append(meter);
-    if (when && !started && !cancelled && count < minP) // מינימום משתתפות
+    if (when && !cancelled && (!notOpen || count)) info.append(meter); // לפני פתיחת ההרשמה "0 נרשמו" רק מבלבל
+    if (when && !started && !cancelled && !notOpen && count < minP) // מינימום משתתפות
       info.append(el('p', 'g-min', 'המשחק מתקיים מ־' + minP + ' נרשמות' + (closed ? '.' : ' · חסרות עוד ' + (minP - count))));
     // משחק מלא, למי שעוד לא רשומה: מה זה אומר ומה יקרה אם תירשם
     if (full && when && !started && !cancelled && !closed && !paused && !notOpen && !mine.length) {
@@ -478,8 +478,9 @@ function makeRobotCheck(box, action) {
     } else if (closed) {
       box2.append(el('p', 'g-note', 'ההרשמה נסגרה חצי שעה לפני המשחק. נתראה בפעם הבאה!'));
     } else if (notOpen) {
-      if (g.stage) box2.append(el('p', 'g-note', g.stage + ' הרישום הרגיל ייפתח בעוד ' + until(openAt - now) + '.'));
-      else box2.append(el('p', 'g-note', 'ההרשמה תיפתח בעוד ' + until(openAt - now) + '.'));
+      const o = new Date(openAt), opens = 'ב' + dayName(o) + ', ' + o.getDate() + ' ' + months[o.getMonth()] + ', ב־' + hhmm(o);
+      if (g.stage) box2.append(el('p', 'g-note', g.stage + ' הרישום הרגיל ייפתח ' + opens + '.'));
+      else box2.append(el('p', 'g-note', 'ההרשמה תיפתח ' + opens + '.'));
       if (st.member && g.stage) box2.append(toAccount('btn btn-line', 'לחשבון שלי'));
     } else if (st.member) { // מחוברת: ההרשמה שלה עוברת דרך החשבון, כדי שהמנוי ייספר ולא יהיו שתי הרשמות
       const other = el('button', 'btn btn-line g-cta', 'להרשמת בת נוספת'); other.type = 'button';
